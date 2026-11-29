@@ -1,8 +1,8 @@
 import json
 import logging
 import os
+import re
 import threading
-import datetime
 import time
 from pathlib import Path
 
@@ -12,9 +12,10 @@ from rapidfuzz import fuzz
 
 from src.integrations.llm_client import LLMClient
 from src.gui.main_window import VoiceAssistantApp
-from src.db.crud import add_event
 from src.db.database import init_db
 from src.network import NetworkActions
+from src.planner.reminder import ReminderManager, parse_reminder
+from src.planner.scheduler import ReminderScheduler
 from src.audio.sound_module import SoundPlayer
 from src.speech.speech_module import SpeechRecognizer
 from src.system.system_control import SystemControl
@@ -24,6 +25,12 @@ logger = logging.getLogger(__name__)
 
 SETTINGS_PATH = 'src/config/settings.json'
 DEFAULT_ASSISTANT_NAME = 'астра'
+
+REMINDER_INTENT_RE = re.compile(r"напомн|напомин")
+REMINDER_MAX_ATTEMPTS = 3
+REMINDER_PROMPT = "О чём и когда напомнить?"
+REMINDER_RETRY_PROMPT = "Не удалось разобрать. Скажите, например: выпить чаю в шесть вечера."
+REMINDER_NOT_HEARD_PROMPT = "Не расслышал. Повторите, о чём и когда напомнить?"
 
 
 class Assistant:
@@ -46,6 +53,9 @@ class Assistant:
         self.network_actions = NetworkActions()
         self.system_control = SystemControl(self.tts.speak, self.speech_recognizer.listen_command)
         self.chat_gpt = LLMClient()
+        self.reminder_service = ReminderManager()
+        self.reminder_scheduler = ReminderScheduler()
+        self.reminder_scheduler.start_reminder_polling(self.tts.speak)
 
         self.sound_player.play_sound('start')
         self.session_timeout = 15
@@ -118,6 +128,8 @@ class Assistant:
 
     # Stop the assistant
     def finish(self):
+        if hasattr(self, 'reminder_scheduler') and self.reminder_scheduler:
+            self.reminder_scheduler.stop_reminder_polling()
         self.sound_player.play_sound('shutdown')
         pygame.time.wait(3000)
         logger.info("Assistant finished")
@@ -169,20 +181,44 @@ class Assistant:
         else:
             self.tts.speak("Не удалось распознать город.")
 
-# Creates a new note and saves it to the database
-    def create_note(self):
-        logger.info('Что добавим в список дел?')
-        query = self.speech_recognizer.listen_command()
-        if query:
-            now = datetime.datetime.now()
-            add_event(
-                description=query,
-                event_date=now.strftime("%Y-%m-%d"),
-                event_time=now.strftime("%H:%M:%S")
-            )
+    # Saves a parsed reminder and speaks the confirmation
+    def save_parsed_reminder(self, parsed):
+        logger.info("Распознано напоминание: текст='%s', время=%s", parsed.text, parsed.when)
+        result = self.reminder_service.create_reminder(
+            description=parsed.text,
+            when=parsed.when,
+        )
+        self.tts.speak(result["message"])
+        return "Напоминание обработано" if result["success"] else "Ошибка создания напоминания"
 
-            formatted_datetime = now.strftime("%d.%m.%Y %H:%M:%S")
-            self.tts.speak(f'Заметка "{query}" создана от {formatted_datetime}.')
+    # Asks for the reminder details, retrying a few times if they can't be parsed
+    def ask_reminder_details(self):
+        prompt = REMINDER_PROMPT
+        for _ in range(REMINDER_MAX_ATTEMPTS):
+            self.tts.speak(prompt)
+            answer = self.speech_recognizer.listen_command()
+            if not answer:
+                prompt = REMINDER_NOT_HEARD_PROMPT
+                continue
+
+            full_query = f"напомни мне {answer}"
+            logger.info("Объединенный запрос для напоминания: %s", full_query)
+            parsed = parse_reminder(full_query)
+            if parsed:
+                return self.save_parsed_reminder(parsed)
+            prompt = REMINDER_RETRY_PROMPT
+
+        self.tts.speak("Не получилось создать напоминание. Отменяю.")
+        return "Напоминание отменено"
+
+    # Entry point for the reminder handler in commands.json
+    def create_reminder(self):
+        return self.ask_reminder_details()
+
+    # Displays all saved reminders
+    def show_all_reminders(self):
+        result = self.reminder_service.get_all_reminders()
+        self.tts.speak(result["message"])
 
     # Search the web
     def search_online(self):
@@ -190,12 +226,23 @@ class Assistant:
 
     # Process the user's command
     def process_command(self, query):
+        # Full reminder in one phrase
+        parsed_reminder = parse_reminder(query)
+        if parsed_reminder:
+            return self.save_parsed_reminder(parsed_reminder)
+
+        # Reminder intent without details
+        if REMINDER_INTENT_RE.search(query.lower()):
+            return self.ask_reminder_details()
+
+        # Match the query against commands.json triggers
         best_match, best_score = None, 0
         for cmd in self.commands:
             for trigger in cmd['triggers']:
                 score = fuzz.ratio(query, trigger)
                 if score > best_score:
                     best_match, best_score = cmd, score
+
         if best_match and best_score > 75:
             try:
                 handler_map = {
@@ -217,10 +264,12 @@ class Assistant:
                         method()
                     return "Команда выполнена"
             except Exception as e:
-                self.tts.speak(f"Команда '{query}' пока не реализована.")
+                self.tts.speak("Произошла ошибка при выполнении команды.")
                 logger.error("Command execution error: %s", e)
                 return f"Ошибка выполнения команды: {e}"
             return
+
+        # Fall back to the LLM
         response = self.chat_gpt.ask(query)
         self.tts.speak(response)
         return response
