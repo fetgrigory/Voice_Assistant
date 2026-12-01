@@ -71,6 +71,11 @@ class Assistant:
     def set_assistant_name(self, name):
         self.settings_manager.set_assistant_name(name)
 
+    # Toggle microphone
+    def toggle_microphone(self, state: bool):
+        self.system_control.toggle_system_microphone()
+        self.speech_recognizer.set_muted(state)
+
     # Open the specified file
     def start_file(self, file_path):
         project_root = Path(__file__).resolve().parents[2]

@@ -1,6 +1,7 @@
 import json
 import logging
 import queue
+import time
 import sounddevice as sd
 import vosk
 
@@ -13,6 +14,16 @@ class SpeechRecognizer:
         self.input_device = input_device or sd.default.device[0]
         self.audio_queue = queue.Queue()
         self.target_samplerate = 16000
+        self.is_muted = False
+
+    def set_muted(self, state):
+        self.is_muted = bool(state)
+        if self.is_muted:
+            logger.info("Микрофон отключен.")
+            with self.audio_queue.mutex:
+                self.audio_queue.queue.clear()
+        else:
+            logger.info("Микрофон включен.")
 
     # Listen for the activation word
     def listen_for_activation(self, activation_words, callback=None):
@@ -34,7 +45,14 @@ class SpeechRecognizer:
         ):
             logger.info("Ожидание активационного слова...")
             while True:
-                data = self.audio_queue.get()
+                if self.is_muted:
+                    time.sleep(0.1)
+                    continue
+                try:
+                    data = self.audio_queue.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                
                 if rec.AcceptWaveform(data):
                     result = json.loads(rec.Result())
                     recognized_text = result.get('text', '').lower()
@@ -48,6 +66,9 @@ class SpeechRecognizer:
 
     # Recognize a voice command
     def listen_command(self, duration=5):
+        if self.is_muted:
+            logger.info("Команда не распознана: микрофон отключен.")
+            return None
         samplerate = self.target_samplerate
         try:
             audio = sd.rec(

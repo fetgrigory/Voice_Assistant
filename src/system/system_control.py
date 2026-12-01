@@ -94,3 +94,11 @@ class SystemControl:
                 self.speak(f"Ошибка при вставке текста: {e}")
         else:
             self.speak("Текст не распознан.")
+
+    # Toggle system microphone
+    def toggle_system_microphone(self):
+        try:
+            keyboard.send(0xAD)
+            self.speak("Состояние микрофона изменено.")
+        except Exception as e:
+            self.speak(f"Не удалось управлять микрофоном: {e}")

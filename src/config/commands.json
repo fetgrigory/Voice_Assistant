@@ -89,7 +89,7 @@
             "say": "",
             "triggers": ["найди в интернете", "поиск в гугле", "поиск"]
         },
-
+        
         {
             "command": "empty",
             "make": "empty",
@@ -191,7 +191,22 @@
             "parameters": [],
             "say": "Что написать?",
             "triggers": ["напиши текст", "напечатай текст"]
+        },
+        {
+            "command": "mute_microphone",
+            "make": "toggle_microphone",
+            "handler": "self",
+            "parameters": [true],
+            "say": "Микрофон отключен",
+            "triggers": ["выключи микрофон", "отключи микрофон", "замолчи"]
+        },
+        {
+            "command": "unmute_microphone",
+            "make": "toggle_microphone",
+            "handler": "self",
+            "parameters": [false],
+            "say": "Микрофон включен",
+            "triggers": ["включи микрофон", "активируй микрофон"]
         }
-        
     ]
 }
