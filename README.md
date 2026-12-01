@@ -65,7 +65,9 @@ Voice_Assistant/
 │   ├── main.py                      # Точка входа
 │   ├── core/                        # Ядро ассистента
 │   │   ├── __init__.py
-│   │   └── assistant_core.py
+│   │   ├── assistant.py
+│   │   ├── command_processor.py
+│   │   └── settings_manager.py
 │   ├── db/                          # Работа с базой данных
 │   │   ├── __init__.py
 │   │   ├── base.py
