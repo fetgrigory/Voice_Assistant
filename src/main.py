@@ -1,6 +1,6 @@
 import os
 import logging
-from src.core.assistant_core import Assistant
+from src.core.assistant import Assistant
 
 os.makedirs("logs", exist_ok=True)
 

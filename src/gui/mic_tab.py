@@ -113,7 +113,7 @@ class MicrophoneTab:
             text_color=COLORS["muted"]
         ).pack(anchor="w", pady=(5, 14))
 
-        saved_device = self.get_device_by_index(self.assistant.input_device)
+        saved_device = self.get_device_by_index(self.assistant.settings_manager.input_device)
         self.device_combobox = create_combobox(content, self.get_input_devices(), width=400, height=42)
         self.device_combobox.set(saved_device if saved_device else self.get_default_input_device())
         self.device_combobox.pack(anchor="w")
@@ -133,7 +133,7 @@ class MicrophoneTab:
             text_color=COLORS["muted"]
         ).pack(anchor="w", pady=(5, 14))
 
-        self.assistant_name_var = ctk.StringVar(value=self.assistant.assistant_name)
+        self.assistant_name_var = ctk.StringVar(value=self.assistant.settings_manager.assistant_name)
 
         self.assistant_name_entry = ctk.CTkEntry(
             content,
