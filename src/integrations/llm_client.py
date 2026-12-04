@@ -1,9 +1,33 @@
 from openai import OpenAI
+import openai
 
 
 class LLMClient:
-    def __init__(self, model_name="hf.co/ai-sage/GigaChat3.1-10B-A1.8B-GGUF:Q6_K"):
-        self.model_name = model_name
+    FALLBACK_ERRORS = (
+        openai.InternalServerError,
+        openai.APIConnectionError,
+        openai.APITimeoutError,
+        openai.AuthenticationError,
+        openai.PermissionDeniedError,
+        openai.RateLimitError,
+    )
+
+    def __init__(
+        self,
+        cloud_model_name: str = "glm-4.5-flash",
+        local_model_name: str = "hf.co/ai-sage/GigaChat3.1-10B-A1.8B-GGUF:Q6_K",
+    ):
+        # 1st: cloud model (Z.AI)
+        self.cloud_model_name = cloud_model_name
+        self.cloud_client = OpenAI(
+            api_key="",
+            base_url="https://api.z.ai/api/paas/v4/",
+            timeout=15.0,
+            max_retries=0
+        )
+
+        # 2nd: local model (Ollama) - fallback
+        self.local_model_name = local_model_name
         self.client = OpenAI(
             base_url="http://localhost:11434/v1",
             api_key="ollama"
@@ -11,7 +35,7 @@ class LLMClient:
 
         # System prompt
         self.system_prompt = """
-Ты — голосовой ассистент **Астра**. Ты общаешься в женском роде. В качестве языковой модели используется GigaChat от Сбера, работающая локально.
+Ты — голосовой ассистент **Астра**. Ты общаешься в женском роде.
 
  1. ГЛАВНЫЕ ПРАВИЛА
 
@@ -91,11 +115,19 @@ class LLMClient:
                 }
             ] + self.messages
 
-            # Sending request through the official OpenAI library
-            result = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=payload
-            )
+            try:
+                # First: cloud model (Z.AI)
+                result = self.cloud_client.chat.completions.create(
+                    model=self.cloud_model_name,
+                    messages=payload
+                )
+
+            except LLMClient.FALLBACK_ERRORS:
+                # No internet / auth error / rate limit -> switch to Ollama
+                result = self.client.chat.completions.create(
+                    model=self.local_model_name,
+                    messages=payload
+                )
 
             # Getting the response text
             response_text = (
