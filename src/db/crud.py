@@ -4,7 +4,7 @@ import datetime
 from sqlalchemy import update
 
 from src.db.database import session_factory
-from src.db.models import Event
+from src.db.models import Event, ApiKey
 
 
 logger = logging.getLogger(__name__)
@@ -155,3 +155,41 @@ def delete_event(event_id: int) -> bool:
     except Exception as e:
         logger.error("Ошибка удаления события: %s", e)
         return False
+
+
+# Saves API key to database
+def save_api_key(provider: str, api_key: str) -> bool:
+    try:
+        with session_factory() as session:
+            existing = session.query(ApiKey).filter_by(provider=provider).first()
+
+            if existing:
+                existing.api_key = api_key
+            else:
+                new_key = ApiKey(
+                    provider=provider,
+                    api_key=api_key
+                )
+                session.add(new_key)
+            session.commit()
+
+        logger.info("API-ключ для провайдера '%s' успешно сохранен", provider)
+        return True
+
+    except Exception as e:
+        logger.error("Ошибка при сохранении API-ключа: %s", e)
+        return False
+
+
+# Gets API key from database
+def get_api_key(provider: str) -> str | None:
+    try:
+        with session_factory() as session:
+            key_record = session.query(ApiKey).filter_by(provider=provider).first()
+            if key_record and key_record.api_key:
+                return str(key_record.api_key)
+            return None
+
+    except Exception as e:
+        logger.error("Ошибка при получении API-ключа: %s", e)
+        return None

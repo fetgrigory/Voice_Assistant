@@ -1,6 +1,8 @@
 from openai import OpenAI
 import openai
 
+from src.db.crud import get_api_key
+
 
 class LLMClient:
     FALLBACK_ERRORS = (
@@ -19,12 +21,15 @@ class LLMClient:
     ):
         # 1st: cloud model (Z.AI)
         self.cloud_model_name = cloud_model_name
-        self.cloud_client = OpenAI(
-            api_key="",
-            base_url="https://api.z.ai/api/paas/v4/",
-            timeout=15.0,
-            max_retries=0
-        )
+        api_key = get_api_key("z_ai")
+        self.cloud_client = None
+        if api_key:
+            self.cloud_client = OpenAI(
+                api_key=api_key,
+                base_url="https://api.z.ai/api/paas/v4/",
+                timeout=15.0,
+                max_retries=0
+            )
 
         # 2nd: local model (Ollama) - fallback
         self.local_model_name = local_model_name
@@ -100,30 +105,38 @@ class LLMClient:
 
     # Sends a message to the AI model and returns the response
     def ask(self, message: str) -> str:
+        # Adding the user's message to the history
+        self.messages.append({
+            "role": "user",
+            "content": message
+        })
+
+        # Creating a payload with system prompt and message history
+        payload = [
+            {
+                "role": "system",
+                "content": self.system_prompt
+            }
+        ] + self.messages
+
         try:
-            # Adding the user's message to the history
-            self.messages.append({
-                "role": "user",
-                "content": message
-            })
+            # First: cloud model (Z.AI), if API key is available
+            if self.cloud_client is not None:
+                try:
+                    result = self.cloud_client.chat.completions.create(
+                        model=self.cloud_model_name,
+                        messages=payload
+                    )
 
-            # Creating a payload with system prompt and message history
-            payload = [
-                {
-                    "role": "system",
-                    "content": self.system_prompt
-                }
-            ] + self.messages
+                except self.FALLBACK_ERRORS:
+                    # Cloud error -> switch to Ollama
+                    result = self.client.chat.completions.create(
+                        model=self.local_model_name,
+                        messages=payload
+                    )
 
-            try:
-                # First: cloud model (Z.AI)
-                result = self.cloud_client.chat.completions.create(
-                    model=self.cloud_model_name,
-                    messages=payload
-                )
-
-            except LLMClient.FALLBACK_ERRORS:
-                # No internet / auth error / rate limit -> switch to Ollama
+            else:
+                # No API key -> use Ollama directly
                 result = self.client.chat.completions.create(
                     model=self.local_model_name,
                     messages=payload
