@@ -15,6 +15,7 @@ class Sidebar(tk.Frame):
         ("Основное", [
             ("Микрофон", "mic"),
             ("Команды", "commands"),
+            ("Настройки", "settings"),
         ]),
     ]
 
