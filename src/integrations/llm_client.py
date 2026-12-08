@@ -14,6 +14,18 @@ class LLMClient:
         openai.RateLimitError,
     )
 
+    # Creates cloud client if API key is available
+    def _init_cloud_client(self):
+        if self.cloud_client is None:
+            api_key = get_api_key("z.ai")
+            if api_key:
+                self.cloud_client = OpenAI(
+                    api_key=api_key,
+                    base_url="https://api.z.ai/api/paas/v4/",
+                    timeout=15.0,
+                    max_retries=0
+                )
+
     def __init__(
         self,
         cloud_model_name: str = "glm-4.5-flash",
@@ -21,15 +33,8 @@ class LLMClient:
     ):
         # 1st: cloud model (Z.AI)
         self.cloud_model_name = cloud_model_name
-        api_key = get_api_key("z_ai")
         self.cloud_client = None
-        if api_key:
-            self.cloud_client = OpenAI(
-                api_key=api_key,
-                base_url="https://api.z.ai/api/paas/v4/",
-                timeout=15.0,
-                max_retries=0
-            )
+        self._init_cloud_client()
 
         # 2nd: local model (Ollama) - fallback
         self.local_model_name = local_model_name
@@ -105,6 +110,8 @@ class LLMClient:
 
     # Sends a message to the AI model and returns the response
     def ask(self, message: str) -> str:
+        self._init_cloud_client()
+
         # Adding the user's message to the history
         self.messages.append({
             "role": "user",

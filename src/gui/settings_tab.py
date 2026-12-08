@@ -1,5 +1,6 @@
 import logging
 from tkinter import messagebox
+import tkinter as tk
 
 import customtkinter as ctk
 
@@ -44,7 +45,7 @@ class SettingsTab:
 
     # Load API key from DB
     def load_ai_settings(self):
-        api_key_value = get_api_key("z_ai")
+        api_key_value = get_api_key("z.ai")
         if self.api_key_entry and api_key_value:
             self.api_key_entry.delete(0, "end")
             self.api_key_entry.insert(0, api_key_value)
@@ -90,14 +91,35 @@ class SettingsTab:
         )
         key_label.pack(anchor="w", padx=(0, 10), pady=(10, 5))
 
+        entry_frame = ctk.CTkFrame(ai_frame, fg_color="transparent")
+        entry_frame.pack(fill="x")
+
         self.api_key_entry = ctk.CTkEntry(
-            ai_frame,
+            entry_frame,
             placeholder_text="Введите ваш API-ключ z.ai",
             width=300,
             height=38,
             show="*"
         )
-        self.api_key_entry.pack(fill="x")
+        self.api_key_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        paste_btn = ctk.CTkButton(
+            entry_frame,
+            text="Вставить",
+            command=self.paste_api_key,
+            width=90,
+            height=38
+        )
+        paste_btn.pack(side="right")
+
+    def paste_api_key(self):
+        try:
+            clipboard_text = self.tab.master.clipboard_get()
+            if clipboard_text:
+                self.api_key_entry.delete(0, "end")
+                self.api_key_entry.insert(0, clipboard_text)
+        except tk.TclError:
+            logger.debug("Clipboard is empty or does not contain text")
 
     # Get values from UI
     def save_changes(self):
@@ -105,7 +127,7 @@ class SettingsTab:
         api_key_value = self.api_key_entry.get()
 
         # Save API key
-        if save_api_key("z_ai", api_key_value):
+        if save_api_key("z.ai", api_key_value):
             logger.info("API-ключ для z.ai сохранен.")
         else:
             logger.error("Ошибка при сохранении API-ключа для z.ai.")
