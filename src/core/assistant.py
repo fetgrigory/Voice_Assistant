@@ -13,7 +13,7 @@ from src.integrations.llm_client import LLMClient
 from src.gui.main_window import VoiceAssistantApp
 from src.db.database import init_db
 from src.network import NetworkActions
-from src.planner.reminder import ReminderManager
+from src.planner.reminder.manager import ReminderManager
 from src.planner.scheduler import ReminderScheduler
 from src.audio.sound_module import SoundPlayer
 from src.speech.speech_module import SpeechRecognizer

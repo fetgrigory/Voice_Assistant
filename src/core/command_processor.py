@@ -1,7 +1,8 @@
 import logging
 import re
 from rapidfuzz import fuzz
-from src.planner.reminder import parse_reminder
+from src.planner.reminder.parsing import parse_reminder
+from src.planner.reminder.message import build_create_message, build_list_message
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ class CommandProcessor:
             description=parsed.text,
             when=parsed.when,
         )
-        self.tts.speak(result["message"])
+        self.tts.speak(build_create_message(result))
         return "Напоминание обработано" if result["success"] else "Ошибка создания напоминания"
 
     # Asks for the reminder details, retrying a few times if they can't be parsed
@@ -59,7 +60,7 @@ class CommandProcessor:
     # Displays all saved reminders
     def show_all_reminders(self):
         result = self.reminder_service.get_all_reminders()
-        self.tts.speak(result["message"])
+        self.tts.speak(build_list_message(result))
 
     # Search the web
     def search_online(self):

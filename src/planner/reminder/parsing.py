@@ -1,4 +1,3 @@
-import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -6,22 +5,7 @@ from datetime import datetime, timedelta
 from dateparser import parse as dp_parse
 from dateparser.search import search_dates
 
-from src.db.crud import add_event, get_all_events
-
-logger = logging.getLogger(__name__)
-
-MSG_EMPTY_TEXT = "Текст напоминания пуст."
-MSG_CREATED = 'Напоминание "{description}" создано {created_at}.'
-MSG_SCHEDULED = "Хорошо, напомню {when}: {description}."
-MSG_CREATE_FAILED = "Не удалось создать напоминание. Попробуйте ещё раз."
-MSG_LIST_HEADER = "Вот твои напоминания:"
-MSG_LIST_EMPTY = "У тебя пока нет напоминаний."
-MSG_LIST_FAILED = "Не удалось получить список напоминаний. Попробуйте ещё раз."
-
 DEFAULT_DESCRIPTION = "напоминание"
-DEFAULT_REMINDER_MINUTES = 0
-CREATED_AT_FORMAT = "%d.%m.%Y %H:%M:%S"
-SHORT_DATE_FORMAT = "%d.%m"
 
 DATEPARSER_LANGUAGES = ["ru"]
 DATEPARSER_SETTINGS = {
@@ -169,19 +153,6 @@ def find_datetime(text: str, now: datetime) -> tuple[int, int, datetime] | None:
     return (start, end, when) if when > now else None
 
 
-# Formats the reminder time for the spoken confirmation
-def format_when(when: datetime, now: datetime | None = None) -> str:
-    now = now or datetime.now()
-    today = now.date()
-    if when.date() == today:
-        prefix = "сегодня"
-    elif when.date() == today + timedelta(days=1):
-        prefix = "завтра"
-    else:
-        prefix = when.strftime(SHORT_DATE_FORMAT)
-    return f"{prefix} в {when:%H:%M}"
-
-
 # Parses a voice command like "напомни через час позвонить маме"
 def parse_reminder(text: str, now: datetime | None = None) -> ParsedReminder | None:
     now = now or datetime.now()
@@ -210,68 +181,3 @@ def parse_reminder(text: str, now: datetime | None = None) -> ParsedReminder | N
     description = DESCRIPTION_PREFIX_RE.sub("", description)
 
     return ParsedReminder(when=when, text=description or DEFAULT_DESCRIPTION)
-
-
-class ReminderManager:
-    # Creates a new note and saves it to the database
-    def create_reminder(self, description: str, when: datetime | None = None) -> dict:
-        description = (description or "").strip()
-        if not description:
-            return {"success": False, "message": MSG_EMPTY_TEXT}
-
-        try:
-            now = datetime.now()
-            created_at = now.strftime(CREATED_AT_FORMAT)
-            target = when or now
-
-            # An explicit time means no early warning, so remind exactly at that time
-            saved = add_event(
-                description=description,
-                event_at=target,
-                reminder_minutes=0 if when else DEFAULT_REMINDER_MINUTES,
-            )
-            if not saved:
-                return {"success": False, "message": MSG_CREATE_FAILED}
-
-            logger.info("Напоминание создано: '%s' (%s)", description, created_at)
-
-            if when:
-                message = MSG_SCHEDULED.format(
-                    when=format_when(when, now), description=description
-                )
-            else:
-                message = MSG_CREATED.format(description=description, created_at=created_at)
-
-            return {
-                "success": True,
-                "description": description,
-                "created_at": created_at,
-                "message": message,
-            }
-
-        except Exception as e:
-            logger.error("Ошибка при создании напоминания: %s", e, exc_info=True)
-            return {"success": False, "message": MSG_CREATE_FAILED}
-
-    # Gets all reminders from the database
-    def get_all_reminders(self) -> dict:
-        try:
-            events = get_all_events()
-            if events is None:
-                raise ValueError("get_all_events() вернул None")
-
-            logger.info("Успешно получено %d напоминаний.", len(events))
-
-            lines = [f"{i}. {event['description']}" for i, event in enumerate(events, start=1)]
-            message = "\n".join([MSG_LIST_HEADER, *lines]) if lines else MSG_LIST_EMPTY
-
-            return {
-                "success": True,
-                "data": events,
-                "count": len(events),
-                "message": message,
-            }
-
-        except Exception as e:
-            logger.error("Ошибка при получении напоминаний: %s", e, exc_info=True)
-            return {"success": False, "message": MSG_LIST_FAILED}
