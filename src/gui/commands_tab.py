@@ -129,8 +129,8 @@ class CommandsTab:
             textbox.insert("end", "\n\n          Команды пока не добавлены.\n          Нажмите «Добавить команду», чтобы создать первую.")
 
         for cmd in commands:
-            triggers = ", ".join(cmd.get("triggers", []))
-            parameters = ", ".join(cmd.get("parameters", []))
+            triggers = ", ".join(str(t) for t in cmd.get("triggers", []))
+            parameters = ", ".join(str(p) for p in cmd.get("parameters", []))
             command_text = (
                 f"Команда: {cmd.get('command', '')}\n"
                 f"Триггеры: {triggers}\n"
@@ -197,7 +197,7 @@ class CommandsTab:
             if editing:
                 value = command.get(key, [] if is_list else "")
                 if is_list:
-                    value = ", ".join(value)
+                    value = ", ".join(str(v) for v in value)
             return self.create_dialog_field(content, label, "" if editing else placeholder, value)
 
         return {
@@ -209,12 +209,17 @@ class CommandsTab:
             "say": field("Голосовой ответ:", "Ответ ассистента", "say"),
         }
 
+    # Keeps true/false as bool instead of string
+    @staticmethod
+    def parse_param(value):
+        return {"true": True, "false": False}.get(value.lower(), value)
+
     def read_command_form(self, form):
         return {
             "command": form["command"].get().strip(),
             "make": form["make"].get().strip(),
             "handler": form["handler"].get(),
-            "parameters": [p.strip() for p in form["parameters"].get().split(",") if p.strip()],
+            "parameters": [self.parse_param(p.strip()) for p in form["parameters"].get().split(",") if p.strip()],
             "say": form["say"].get().strip(),
             "triggers": [t.strip() for t in form["triggers"].get().split(",") if t.strip()],
         }
