@@ -63,60 +63,80 @@ Voice_Assistant/
 ├── src/                             # Основной код приложения
 │   ├── __init__.py
 │   ├── main.py                      # Точка входа
+│   │
 │   ├── core/                        # Ядро ассистента
 │   │   ├── __init__.py
 │   │   ├── assistant.py
 │   │   ├── command_processor.py
 │   │   └── settings_manager.py
+│   │
 │   ├── db/                          # Работа с базой данных
 │   │   ├── __init__.py
 │   │   ├── base.py
 │   │   ├── crud.py
 │   │   ├── database.py
 │   │   └── models.py
+│   │
 │   ├── speech/                      # Работа с речью
 │   │   ├── __init__.py
 │   │   ├── speech_module.py
 │   │   └── tts_module.py
+│   │
 │   ├── audio/                       # Воспроизведение звуков
 │   │   ├── __init__.py
 │   │   └── sound_module.py
+│   │
 │   ├── system/                      # Управление ОС
 │   │   ├── __init__.py
 │   │   └── system_control.py
+│   │
 │   ├── gui/                         # Пользовательский интерфейс
 │   │   ├── __init__.py
 │   │   ├── commands_tab.py
 │   │   ├── home_tab.py
 │   │   ├── main_window.py
 │   │   ├── mic_tab.py
+│   │   ├── settings_tab.py
 │   │   ├── sidebar.py
 │   │   └── styles.py
+│   │
 │   ├── integrations/                # Внешние интеграции
 │   │   ├── __init__.py
 │   │   └── llm_client.py            # Клиент для работы с LLM
+│   │
 │   ├── network/                     # Сетевые функции
 │   │   ├── __init__.py
 │   │   └── network.py
+│   │
 │   ├── planner/                     # Планировщик задач
 │   │   ├── __init__.py
-│   │   ├── reminder.py
-│   │   └── scheduler.py
+│   │   ├── scheduler.py
+│   │   └── reminder/                # Система напоминаний
+│   │       ├── __init__.py
+│   │       ├── parsing.py
+│   │       ├── message.py
+│   │       ├── manager.py
+│   │       └── errors.py
+│   │
 │   ├── services/                    # Сервисы для контента
 │   │   ├── __init__.py
 │   │   ├── film_service.py
 │   │   ├── music_service.py
 │   │   └── web_driver_manager.py
+│   │
 │   └── config/                      # Конфигурация приложения
 │       ├── commands.json
 │       └── settings.json
+│
 ├── assets/                          # Ресурсы приложения
 │   ├── sounds/
 │   ├── vosk-model-small-ru-0.22/
 │   ├── img/
 │   └── main_applications/
+│
 ├── logs/                            # Логи работы ассистента
 │   └── assistant.log
+│
 ├── run.py
 ├── pyproject.toml
 ├── .python-version
