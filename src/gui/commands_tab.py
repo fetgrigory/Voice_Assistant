@@ -147,7 +147,7 @@ class CommandsTab:
     def create_command_dialog(self, title):
         dialog = ctk.CTkToplevel(self.root)
         dialog.title(title)
-        dialog.geometry("480x650")
+        dialog.geometry("480x740")
         dialog.resizable(False, False)
         dialog.configure(fg_color=COLORS["bg"])
         dialog.transient(self.root)
