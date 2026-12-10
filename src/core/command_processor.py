@@ -12,6 +12,9 @@ REMINDER_PROMPT = "О чём и когда напомнить?"
 REMINDER_RETRY_PROMPT = "Не удалось разобрать. Скажите, например: выпить чаю в шесть вечера."
 REMINDER_NOT_HEARD_PROMPT = "Не расслышал. Повторите, о чём и когда напомнить?"
 
+COMMAND_MATCH_THRESHOLD = 75
+HOTKEY_METHOD = "hotkey"
+
 
 class CommandProcessor:
     def __init__(self, tts, speech_recognizer, reminder_service, network_actions, system_control, chat_gpt, commands):
@@ -66,6 +69,47 @@ class CommandProcessor:
     def search_online(self):
         self.network_actions.web_search_service.search_online(self.tts, self.speech_recognizer)
 
+    # Finds the command whose trigger is closest to the query
+    def find_best_command(self, query):
+        best_match, best_score = None, 0
+        for cmd in self.commands:
+            for trigger in cmd['triggers']:
+                score = fuzz.ratio(query, trigger)
+                if score > best_score:
+                    best_match, best_score = cmd, score
+        return best_match, best_score
+
+    # Runs the command, returns False if its handler has no such method
+    def execute_command(self, command, assistant_instance):
+        handler_map = {
+            "self": assistant_instance,
+            "system_control": self.system_control,
+            "network_actions": self.network_actions,
+            "command_processor": self
+        }
+
+        handler_name = command.get('handler', 'self')
+        handler = handler_map.get(handler_name)
+
+        if handler is None:
+            logger.warning("Неизвестный обработчик команды: %s", handler_name)
+            return False
+
+        method = getattr(handler, command['make'], None)
+        if not method:
+            return False
+
+        if command['say']:
+            self.tts.speak(command['say'])
+        if command['parameters']:
+            if command['make'] == HOTKEY_METHOD:
+                method(command)
+            else:
+                method(*command['parameters'])
+        else:
+            method()
+        return True
+
     # Process the user's command
     def process_command(self, query, assistant_instance):
         # Full reminder in one phrase
@@ -78,39 +122,23 @@ class CommandProcessor:
             return self.ask_reminder_details()
 
         # Match the query against commands.json triggers
-        best_match, best_score = None, 0
-        for cmd in self.commands:
-            for trigger in cmd['triggers']:
-                score = fuzz.ratio(query, trigger)
-                if score > best_score:
-                    best_match, best_score = cmd, score
+        best_match, best_score = self.find_best_command(query)
 
-        if best_match and best_score > 75:
+        if best_match and best_score > COMMAND_MATCH_THRESHOLD:
             try:
-                handler_map = {
-                    "self": assistant_instance,
-                    "system_control": self.system_control,
-                    "network_actions": self.network_actions,
-                    "command_processor": self
-                }
-                handler = handler_map.get(best_match.get('handler', 'self'))
-                method = getattr(handler, best_match['make'], None)
-                if method:
-                    if best_match['say']:
-                        self.tts.speak(best_match['say'])
-                    if best_match['parameters']:
-                        if best_match['make'] == "hotkey":
-                            method(best_match)
-                        else:
-                            method(*best_match['parameters'])
-                    else:
-                        method()
+                if self.execute_command(best_match, assistant_instance):
                     return "Команда выполнена"
             except Exception as e:
                 self.tts.speak("Произошла ошибка при выполнении команды.")
-                logger.error("Command execution error: %s", e)
+                logger.exception("Command execution error: %s", e)
                 return f"Ошибка выполнения команды: {e}"
-            return
+
+            logger.warning(
+                "Метод '%s' не найден у обработчика '%s'",
+                best_match['make'],
+                best_match.get('handler', 'self'),
+            )
+            return None
 
         # Fall back to the LLM
         response = self.chat_gpt.ask(query)
