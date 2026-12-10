@@ -67,8 +67,12 @@ Voice_Assistant/
 │   ├── core/                        # Ядро ассистента
 │   │   ├── __init__.py
 │   │   ├── assistant.py
-│   │   ├── command_processor.py
-│   │   └── settings_manager.py
+│   │   ├── settings_manager.py
+│   │   └── commands/                # Обработка команд
+│   │       ├── __init__.py
+│   │       ├── dispatcher.py        # Маршрутизатор
+│   │       ├── matcher.py           # Сопоставитель
+│   │       └── executor.py          # Исполнитель
 │   │
 │   ├── db/                          # Работа с базой данных
 │   │   ├── __init__.py
@@ -116,7 +120,8 @@ Voice_Assistant/
 │   │       ├── parsing.py
 │   │       ├── message.py
 │   │       ├── manager.py
-│   │       └── errors.py
+│   │       ├── errors.py
+│   │       └── conversation.py      # Управление напоминаниями
 │   │
 │   ├── services/                    # Сервисы для контента
 │   │   ├── __init__.py
