@@ -13,3 +13,4 @@ src/audio/__pycache__
 src/db/__pycache__
 src/planner/__pycache__
 src/planner/reminder/__pycache__
+src/core/commands/__pycache__

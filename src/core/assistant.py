@@ -8,7 +8,7 @@ from pathlib import Path
 import pygame
 
 from src.core.settings_manager import SettingsManager
-from src.core.command_processor import CommandProcessor
+from src.core.commands.dispatcher import CommandDispatcher
 from src.integrations.llm_client import LLMClient
 from src.gui.main_window import VoiceAssistantApp
 from src.db.database import init_db
@@ -44,8 +44,8 @@ class Assistant:
         self.reminder_scheduler = ReminderScheduler()
         self.reminder_scheduler.start_reminder_polling(self.tts.speak)
 
-        # Initialize command processor
-        self.command_processor = CommandProcessor(
+        # Initialize command dispatcher
+        self.command_processor = CommandDispatcher(
             tts=self.tts,
             speech_recognizer=self.speech_recognizer,
             reminder_service=self.reminder_service,
