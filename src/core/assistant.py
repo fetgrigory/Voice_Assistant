@@ -1,14 +1,13 @@
 import json
 import logging
-import os
 import threading
 import time
-from pathlib import Path
 
 import pygame
 
 from src.core.settings_manager import SettingsManager
 from src.core.commands.dispatcher import CommandDispatcher
+from src.services.interactive_media_service import InteractiveMediaService
 from src.integrations.llm_client import LLMClient
 from src.gui.main_window import VoiceAssistantApp
 from src.db.database import init_db
@@ -44,6 +43,13 @@ class Assistant:
         self.reminder_scheduler = ReminderScheduler()
         self.reminder_scheduler.start_reminder_polling(self.tts.speak)
 
+        # Initialize interactive media service
+        self.interactive_media = InteractiveMediaService(
+            tts=self.tts,
+            speech_recognizer=self.speech_recognizer,
+            network_actions=self.network_actions
+        )
+
         # Initialize command dispatcher
         self.command_processor = CommandDispatcher(
             tts=self.tts,
@@ -78,25 +84,7 @@ class Assistant:
 
     # Open the specified file
     def start_file(self, file_path):
-        project_root = Path(__file__).resolve().parents[2]
-
-        path = Path(file_path)
-        if not path.is_absolute():
-            path = project_root / path
-
-        if path.is_file():
-            try:
-                logger.info("Попытка открыть файл: %s", path)
-                os.startfile(str(path))
-                logger.info("Файл успешно открыт: %s", path)
-            except Exception as e:
-                error_msg = f"Ошибка при открытии файла: {e}"
-                logger.error(error_msg, exc_info=True)
-                self.tts.speak(error_msg)
-        else:
-            error_msg = f"Файл не найден: {path}"
-            logger.warning(error_msg)
-            self.tts.speak(error_msg)
+        self.interactive_media.start_file(file_path)
 
     # Stop the assistant
     def finish(self):
@@ -108,50 +96,18 @@ class Assistant:
         exit()
 
     def music_player(self):
-        self.tts.speak("Что будем слушать?")
-        query = self.speech_recognizer.listen_command()
-        if query:
-            result = self.network_actions.music_player.play_music_request(query)
-            self.tts.speak(result)
-        else:
-            self.tts.speak("Не удалось распознать запрос.")
+        self.interactive_media.music_player()
 
     def play_film(self):
-        self.tts.speak("Что будем смотреть?")
-        query = self.speech_recognizer.listen_command()
-        if query:
-            result = self.network_actions.film_player.play_film_request(query)
-            self.tts.speak(result)
-        else:
-            self.tts.speak("Не удалось распознать запрос.")
+        self.interactive_media.play_film()
 
     # Get and announce the latest news
     def read_news(self):
-        try:
-            news_items = self.network_actions.get_latest_news()
-            if not news_items:
-                self.tts.speak("Не удалось получить новости. Попробуйте позже.")
-                return
-
-            self.tts.speak("Вот последние новости:")
-            for idx, item in enumerate(news_items, 1):
-                self.tts.speak(f"Новость {idx}. {item['title']}")
-                time.sleep(0.3)
-                if item.get('summary'):
-                    self.tts.speak(item['summary'])
-                time.sleep(0.5)
-        except Exception as e:
-            logger.error("Error in news handling: %s", e)
+        self.interactive_media.read_news()
 
     # Get the weather for the specified city
     def get_city_weather(self):
-        self.tts.speak("Укажите город:")
-        city = self.speech_recognizer.listen_command()
-        if city:
-            result = self.network_actions.get_weather(city)
-            self.tts.speak(result)
-        else:
-            self.tts.speak("Не удалось распознать город.")
+        self.interactive_media.get_city_weather()
 
     # Process the user's command
     def process_command(self, query):
