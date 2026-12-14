@@ -3,18 +3,26 @@ from datetime import datetime
 
 import customtkinter as ctk
 
+from src.gui.icons import icon
 from src.gui.styles import COLORS, FONT
 
 
-class HomeTab:
+class ChatTab:
 
-    def __init__(self, parent, assistant=None):
+    def __init__(self, parent, assistant=None, history=None):
         self.tab = parent
+        # Page background follows the window theme
+        self.tab.configure(fg_color=COLORS["bg"], corner_radius=0)
         self.assistant = assistant
         self.root = parent.winfo_toplevel()
         self.welcome_mode = True
         self.message_labels = []
+        self.history = list(history or [])
         self.create_widgets()
+
+        # Put back the messages that were shown before the interface was built again
+        for sender, text, timestamp in self.history:
+            self.show_message(sender, text, timestamp)
 
     # Build the welcome screen and the initially hidden chat screen
     def create_widgets(self):
@@ -24,35 +32,26 @@ class HomeTab:
         self.greeting_label = ctk.CTkLabel(
             self.welcome_frame,
             text="Здравствуйте",
-            font=(FONT, 32, "bold"),
-            text_color=COLORS["text"][0]
+            font=(FONT, 30, "bold"),
+            text_color=COLORS["text"]
         )
         self.greeting_label.place(relx=0.5, rely=0.35, anchor="center")
 
-        self.entry_welcome = ctk.CTkEntry(
-            self.welcome_frame,
-            font=(FONT, 14),
-            placeholder_text="Спросите о чём угодно...",
-            fg_color=COLORS["surface_alt"][0],
-            text_color=COLORS["text"][0],
-            height=50,
-            corner_radius=25
-        )
-        self.entry_welcome.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.6)
-        self.entry_welcome.bind("<Return>", lambda event: self.send_message())
+        welcome_bar, self.entry_welcome, self.send_welcome = self.create_input_bar(self.welcome_frame)
+        welcome_bar.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.6)
 
         chips_frame = ctk.CTkFrame(self.welcome_frame, fg_color="transparent")
         chips_frame.place(relx=0.5, rely=0.6, anchor="n")
 
         chip_style = {
-            "font": (FONT, 12),
-            "fg_color": COLORS["surface_alt"][0],
-            "hover_color": COLORS["surface_alt"][1],
-            "text_color": COLORS["text"][0],
+            "font": (FONT, 13),
+            "fg_color": "transparent",
+            "hover_color": COLORS["hover"],
+            "text_color": COLORS["text"],
             "height": 36,
             "corner_radius": 18,
             "border_width": 1,
-            "border_color": COLORS["border"][0]
+            "border_color": COLORS["border"]
         }
 
         self.mic_button = ctk.CTkButton(
@@ -96,28 +95,61 @@ class HomeTab:
         input_frame = ctk.CTkFrame(self.chat_frame, fg_color="transparent")
         input_frame.pack(fill="x", padx=20, pady=(0, 20))
 
-        self.entry_chat = ctk.CTkEntry(
-            input_frame,
-            font=(FONT, 13),
-            placeholder_text="Спросите о чём угодно...",
-            fg_color=COLORS["surface_alt"][0],
-            text_color=COLORS["text"][0],
-            height=45
+        chat_bar, self.entry_chat, self.send_chat = self.create_input_bar(input_frame)
+        chat_bar.pack(fill="x")
+
+    # Input field with the round send button inside it; the bar gives the shape, the field itself has no border
+    def create_input_bar(self, parent):
+        bar = ctk.CTkFrame(
+            parent,
+            height=58,
+            corner_radius=29,
+            fg_color=COLORS["surface"],
+            border_width=1,
+            border_color=COLORS["border"]
         )
-        self.entry_chat.pack(fill="x", pady=(0, 10))
-        self.entry_chat.bind("<Return>", lambda event: self.send_message())
+        bar.grid_columnconfigure(0, weight=1)
+        bar.grid_rowconfigure(0, weight=1)
+        bar.grid_propagate(False)
+
+        entry = ctk.CTkEntry(
+            bar,
+            font=(FONT, 15),
+            placeholder_text="Спросите о чём угодно...",
+            placeholder_text_color=COLORS["muted"],
+            text_color=COLORS["text"],
+            fg_color="transparent",
+            border_width=0,
+            height=40
+        )
+        entry.grid(row=0, column=0, sticky="ew", padx=(18, 6))
+        entry.bind("<Return>", lambda event: self.send_message())
 
         send_button = ctk.CTkButton(
-            input_frame,
-            text="Отправить",
-            font=(FONT, 12, "bold"),
-            fg_color=COLORS["accent"][0],
-            hover_color=COLORS["accent"][1],
-            text_color=COLORS["accent_text"][0],
-            height=45,
+            bar,
+            text="",
+            image=icon("send", COLORS["muted"], 20),
+            width=40,
+            height=40,
+            corner_radius=20,
+            fg_color=COLORS["surface_alt"],
+            hover_color=COLORS["surface_alt"],
             command=self.send_message
         )
-        send_button.pack(fill="x")
+        send_button.grid(row=0, column=1, padx=(0, 9))
+
+        entry.bind("<KeyRelease>", lambda event: self.update_send_button(entry, send_button), add="+")
+
+        return bar, entry, send_button
+
+    # The arrow gets the accent color while there is text to send and stays quiet otherwise
+    def update_send_button(self, entry, button):
+        has_text = bool(entry.get().strip())
+        button.configure(
+            image=icon("send", COLORS["accent_text"] if has_text else COLORS["muted"], 20),
+            fg_color=COLORS["accent"] if has_text else COLORS["surface_alt"],
+            hover_color=COLORS["accent_hover"] if has_text else COLORS["surface_alt"]
+        )
 
     # Switch from the welcome screen to chat mode
     def switch_to_chat_mode(self):
@@ -128,8 +160,14 @@ class HomeTab:
         self.welcome_frame.place_forget()
         self.chat_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
 
-    # Add a message to the chat
+    # Add a message to the chat and remember it
     def add_message(self, sender, text):
+        timestamp = datetime.now().strftime("%H:%M")
+        self.history.append((sender, text, timestamp))
+        self.show_message(sender, text, timestamp)
+
+    # Draw a message in the chat
+    def show_message(self, sender, text, timestamp):
         if self.welcome_mode:
             self.switch_to_chat_mode()
 
@@ -138,26 +176,32 @@ class HomeTab:
 
         is_user = sender.lower() in ["you", "вы"]
         side = "e" if is_user else "w"
-        text_color = COLORS["accent"][0] if is_user else COLORS["text"][0]
+        text_color = COLORS["bubble_user_text"] if is_user else COLORS["text"]
+
+        bubble = ctk.CTkFrame(
+            msg_frame,
+            corner_radius=20,
+            fg_color=COLORS["bubble_user"] if is_user else COLORS["bubble_bot"]
+        )
+        bubble.pack(anchor=side, padx=10)
 
         msg_label = ctk.CTkLabel(
-            msg_frame,
+            bubble,
             text=text,
-            font=(FONT, 13),
+            font=(FONT, 14),
             text_color=text_color,
             wraplength=600,
             justify="left",
             anchor="w"
         )
-        msg_label.pack(anchor=side, padx=10)
+        msg_label.pack(padx=16, pady=11)
 
-        timestamp = datetime.now().strftime("%H:%M")
         author = "Вы" if is_user else "Ассистент"
         footer_label = ctk.CTkLabel(
             msg_frame,
             text=f"{author} · {timestamp}",
             font=(FONT, 11),
-            text_color=COLORS["muted"][0] if "muted" in COLORS else COLORS["text"][1]
+            text_color=COLORS["muted"] if "muted" in COLORS else COLORS["text"]
         )
         footer_label.pack(anchor=side, padx=10, pady=(3, 0))
 
@@ -175,6 +219,8 @@ class HomeTab:
 
         self.add_message("You", message)
         entry.delete(0, "end")
+        self.update_send_button(self.entry_welcome, self.send_welcome)
+        self.update_send_button(self.entry_chat, self.send_chat)
 
         if self.assistant:
             threading.Thread(

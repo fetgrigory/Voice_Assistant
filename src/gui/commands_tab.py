@@ -9,7 +9,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from .styles import (COLORS, FONT, create_button, create_card, create_combobox,
-                     create_entry, create_label, create_section_title)
+                     create_entry, create_label, create_section_title, pick_color)
 
 
 # "Команды" tab: list of voice commands and CRUD operations over commands.json
@@ -23,6 +23,8 @@ class CommandsTab:
 
     def __init__(self, parent, root, assistant):
         self.tab = parent
+        # Page background follows the window theme
+        self.tab.configure(fg_color=COLORS["bg"], corner_radius=0)
         self.root = root
         self.assistant = assistant
         self.selected_command_name = None
@@ -56,7 +58,7 @@ class CommandsTab:
         self.commands_list_textbox.pack(fill="both", expand=True, padx=12, pady=12)
 
         self.commands_list_textbox._textbox.bind("<Button-1>", self._on_command_click, add="+")
-        self.commands_list_textbox._textbox.tag_configure("selected", background=COLORS["accent"][0])
+        self.commands_list_textbox._textbox.tag_configure("selected", background=pick_color(COLORS["accent_soft"]))
 
         buttons_frame = ctk.CTkFrame(self.tab, fg_color="transparent")
         buttons_frame.pack(fill="x", padx=20, pady=(5, 15))
