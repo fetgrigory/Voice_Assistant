@@ -96,13 +96,18 @@ Voice_Assistant/
 │   │
 │   ├── gui/                         # Пользовательский интерфейс
 │   │   ├── __init__.py
+│   │   ├── appearance.py
+│   │   ├── chat_tab.py
 │   │   ├── commands_tab.py
-│   │   ├── home_tab.py
+│   │   ├── icons.py
+│   │   ├── log_tab.py
 │   │   ├── main_window.py
 │   │   ├── mic_tab.py
+│   │   ├── palette.py
 │   │   ├── settings_tab.py
 │   │   ├── sidebar.py
-│   │   └── styles.py
+│   │   ├── styles.py
+│   │   └── widgets.py
 │   │
 │   ├── integrations/                # Внешние интеграции
 │   │   ├── __init__.py
