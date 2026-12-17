@@ -1,3 +1,5 @@
+import threading
+
 import customtkinter as ctk
 
 from src.gui.sidebar import Sidebar
@@ -13,12 +15,14 @@ from src.gui.styles import COLORS, apply_theme
 class VoiceAssistantApp:
     def __init__(self, assistant):
         self.assistant = assistant
+        self._close_requested = threading.Event()
 
         self.root = ctk.CTk()
         self.root.title("Голосовой помощник")
         self.root.geometry("1200x760")
         self.root.minsize(900, 680)
         self.root.resizable(True, True)
+        self.root.protocol("WM_DELETE_WINDOW", self.assistant.finish)
 
         apply_theme()
         self.root.configure(fg_color=COLORS["bg"])
@@ -128,6 +132,23 @@ class VoiceAssistantApp:
         else:
             print(f"Opened section: {page}")
 
+    # Ask the interface to close
+    def close_interface(self):
+        self._close_requested.set()
+
+    # Close the window if requested
+    def _check_close_request(self):
+        if not self._close_requested.is_set():
+            self.root.after(100, self._check_close_request)
+            return
+
+        if self.rebuild_job is not None:
+            self.root.after_cancel(self.rebuild_job)
+            self.rebuild_job = None
+        self.log_tab.close()
+        self.root.destroy()
+
     # Launch the main event loop
     def start_interface(self):
+        self._check_close_request()
         self.root.mainloop()

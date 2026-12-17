@@ -2,6 +2,7 @@ import json
 import logging
 import threading
 import time
+from pathlib import Path
 
 import pygame
 
@@ -21,10 +22,16 @@ from src.speech.tts_module import TTS
 
 logger = logging.getLogger(__name__)
 
+# Path to the commands file
+COMMANDS_PATH = Path(__file__).resolve().parents[1] / 'config' / 'commands.json'
+
 
 class Assistant:
     def __init__(self):
-        with open('src/config/commands.json', 'r', encoding='utf-8') as f:
+        # Flag that tells the voice loop to stop
+        self._stop_event = threading.Event()
+
+        with COMMANDS_PATH.open('r', encoding='utf-8') as f:
             self.commands = json.load(f)['commands']
 
         # Initialize settings
@@ -65,8 +72,14 @@ class Assistant:
         self.session_timeout = 15
 
         self.interface_manager = VoiceAssistantApp(self)
-        threading.Thread(target=self.main, daemon=True).start()
-        self.interface_manager.start_interface()
+        self._voice_thread = threading.Thread(target=self.main, daemon=True)
+        self._voice_thread.start()
+
+        # Release resources even if the interface fails
+        try:
+            self.interface_manager.start_interface()
+        finally:
+            self._shutdown()
 
     # Set the input device and save the settings
     def set_input_device(self, device_index):
@@ -88,12 +101,21 @@ class Assistant:
 
     # Stop the assistant
     def finish(self):
-        if hasattr(self, 'reminder_scheduler') and self.reminder_scheduler:
-            self.reminder_scheduler.stop_reminder_polling()
+        if self._stop_event.is_set():
+            return
+        self._stop_event.set()
+        self.interface_manager.close_interface()
+
+    # Release resources after the interface has closed
+    def _shutdown(self):
+        self._stop_event.set()
+        self.reminder_scheduler.stop_reminder_polling()
+        if self._voice_thread is not threading.current_thread():
+            self._voice_thread.join(timeout=2)
         self.sound_player.play_sound('shutdown')
         pygame.time.wait(3000)
+        pygame.mixer.quit()
         logger.info("Assistant finished")
-        exit()
 
     def music_player(self):
         self.interactive_media.music_player()
@@ -115,15 +137,26 @@ class Assistant:
 
     # Run the assistant's main loop
     def main(self):
-        while True:
-            self.speech_recognizer.listen_for_activation(
-                self.settings_manager.activation_words,
-                lambda: self.tts.speak("Слушаю")
-            )
-            last_active_time = time.time()
-            while time.time() - last_active_time < self.session_timeout:
-                query = self.speech_recognizer.listen_command()
-                if query:
-                    self.process_command(query)
-                    last_active_time = time.time()
+        while not self._stop_event.is_set():
+            try:
+                self._run_session()
+            except Exception:
+                logger.exception("Voice loop error")
+                # Pause so a persistent error does not spin the loop
+                self._stop_event.wait(1)
+
+    # Run one voice session
+    def _run_session(self):
+        self.speech_recognizer.listen_for_activation(
+            self.settings_manager.activation_words,
+            lambda: self.tts.speak("Слушаю")
+        )
+        last_active_time = time.time()
+        while not self._stop_event.is_set() and time.time() - last_active_time < self.session_timeout:
+            query = self.speech_recognizer.listen_command()
+            if query and not self._stop_event.is_set():
+                self.process_command(query)
+                last_active_time = time.time()
+
+        if not self._stop_event.is_set():
             self.sound_player.play_sound('shutdown')
