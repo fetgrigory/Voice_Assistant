@@ -84,7 +84,7 @@
         {
             "command": "search_online",
             "make": "search_online",
-            "handler": "self",
+            "handler": "command_processor",
             "parameters": [],
             "say": "",
             "triggers": ["найди в интернете", "поиск в гугле", "поиск"]
@@ -173,13 +173,15 @@
         {
             "command": "create_reminder",
             "make": "create_reminder",
+            "handler": "reminder_conversation",
             "parameters": [],
-            "say": "О чём напомнить?",
+            "say": "",
             "triggers": ["создать напоминание", "добавить напоминание", "напомни мне"]
         },
         {
             "command": "get_all_reminders",
             "make": "show_all_reminders",
+            "handler": "reminder_conversation",
             "parameters": [],
             "say": "",
             "triggers": ["напоминание", "дела"]
