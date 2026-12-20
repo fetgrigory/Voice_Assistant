@@ -3,11 +3,11 @@ import threading
 import customtkinter as ctk
 
 from src.gui.sidebar import Sidebar
-from src.gui.mic_tab import MicrophoneTab
-from src.gui.commands_tab import CommandsTab
-from src.gui.chat_tab import ChatTab
-from src.gui.log_tab import LogTab
-from src.gui.settings_tab import SettingsTab
+from src.gui.tabs.mic_tab import MicrophoneTab
+from src.gui.tabs.commands_tab import CommandsTab
+from src.gui.tabs.chat_tab import ChatTab
+from src.gui.tabs.log_tab import LogTab
+from src.gui.tabs.settings_tab import SettingsTab
 from src.gui.styles import COLORS, apply_theme
 
 

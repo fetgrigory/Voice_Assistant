@@ -4,7 +4,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 import sounddevice as sd
 
-from .styles import (COLORS, FONT, create_button, create_card,
+from ..styles import (COLORS, FONT, create_button, create_card,
                      create_combobox, create_section_title)
 
 

@@ -8,7 +8,7 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
-from .styles import (COLORS, FONT, create_button, create_card, create_combobox,
+from ..styles import (COLORS, FONT, create_button, create_card, create_combobox,
                      create_entry, create_label, create_section_title, pick_color)
 
 
