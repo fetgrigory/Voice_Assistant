@@ -106,11 +106,18 @@ Voice_Assistant/
 │   │   │
 │   │   └── tabs/                    # Вкладки интерфейса
 │   │       ├── __init__.py
-│   │       ├── chat_tab.py
 │   │       ├── commands_tab.py
 │   │       ├── log_tab.py
 │   │       ├── mic_tab.py
-│   │       └── settings_tab.py
+│   │       ├── settings_tab.py
+│   │       │
+│   │       └── chat/                    # Чат
+│   │           ├── __init__.py
+│   │           ├── chat_tab.py          # Главный компонент вкладки чата
+│   │           ├── welcome_screen.py    # Экран приветствия
+│   │           ├── chat_screen.py       # Отображение переписки
+│   │           ├── input_bar.py         # Панель ввода и отправки сообщений
+│   │           └── assistant_worker.py  # Фоновая работа с ассистентом
 │   │
 │   ├── integrations/                # Внешние интеграции
 │   │   ├── __init__.py
