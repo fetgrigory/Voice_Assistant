@@ -106,7 +106,14 @@ Voice_Assistant/
 │   │   │
 │   │   └── tabs/                    # Вкладки интерфейса
 │   │       ├── __init__.py
-│   │       ├── commands_tab.py
+│   │       │
+│   │       ├── command_editor/          # Редактор команд
+│   │       │   ├── __init__.py
+│   │       │   ├── commands_tab.py      # Вкладка команд
+│   │       │   ├── command_manager.py   # Менеджер команд
+│   │       │   ├── commands_list.py     # Список команд
+│   │       │   └── command_dialog.py    # Диалог команд
+│   │       │
 │   │       ├── log_tab.py
 │   │       ├── mic_tab.py
 │   │       ├── settings_tab.py

@@ -16,3 +16,4 @@ src/planner/reminder/__pycache__
 src/core/commands/__pycache__
 src/gui/tabs/__pycache__
 src/gui/tabs/chat/__pycache__
+src/gui/tabs/command_editor/__pycache__
