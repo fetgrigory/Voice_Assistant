@@ -104,9 +104,8 @@ Voice_Assistant/
 │   │   ├── styles.py
 │   │   ├── widgets.py
 │   │   │
-│   │   └── tabs/                    # Вкладки интерфейса
+│   │   └── tabs/                        # Вкладки интерфейса
 │   │       ├── __init__.py
-│   │       │
 │   │       ├── command_editor/          # Редактор команд
 │   │       │   ├── __init__.py
 │   │       │   ├── commands_tab.py      # Вкладка команд
@@ -114,9 +113,15 @@ Voice_Assistant/
 │   │       │   ├── commands_list.py     # Список команд
 │   │       │   └── command_dialog.py    # Диалог команд
 │   │       │
+│   │       ├── settings/                # Настройки приложения
+│   │       │   ├── __init__.py
+│   │       │   ├── settings_tab.py      # Сборка страницы настроек
+│   │       │   ├── ai_settings.py       # Настройки облачной модели
+│   │       │   ├── appearance_settings.py # Настройки оформления
+│   │       │   └── api_key_input.py       # Компонент ввода API-ключа
+│   │       │
 │   │       ├── log_tab.py
 │   │       ├── mic_tab.py
-│   │       ├── settings_tab.py
 │   │       │
 │   │       └── chat/                    # Чат
 │   │           ├── __init__.py
