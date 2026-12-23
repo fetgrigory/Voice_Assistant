@@ -60,113 +60,124 @@
 
 ```text
 Voice_Assistant/
-├── src/                             # Основной код приложения
+├── src/                                  # Основной код приложения
 │   ├── __init__.py
-│   ├── main.py                      # Точка входа
+│   ├── main.py                           # Точка входа
 │   │
-│   ├── core/                        # Ядро ассистента
+│   ├── core/                             # Ядро ассистента
 │   │   ├── __init__.py
 │   │   ├── assistant.py
 │   │   ├── settings_manager.py
-│   │   └── commands/                # Обработка команд
+│   │   └── commands/                     # Обработка команд
 │   │       ├── __init__.py
-│   │       ├── dispatcher.py        # Маршрутизатор
-│   │       ├── matcher.py           # Сопоставитель
-│   │       └── executor.py          # Исполнитель
+│   │       ├── dispatcher.py             # Маршрутизатор
+│   │       ├── matcher.py                # Сопоставитель
+│   │       └── executor.py               # Исполнитель
 │   │
-│   ├── db/                          # Работа с базой данных
+│   ├── db/                               # Работа с базой данных
 │   │   ├── __init__.py
 │   │   ├── base.py
 │   │   ├── crud.py
 │   │   ├── database.py
 │   │   └── models.py
 │   │
-│   ├── speech/                      # Работа с речью
+│   ├── speech/                           # Работа с речью
 │   │   ├── __init__.py
 │   │   ├── speech_module.py
 │   │   └── tts_module.py
 │   │
-│   ├── audio/                       # Воспроизведение звуков
+│   ├── audio/                            # Воспроизведение звуков
 │   │   ├── __init__.py
 │   │   └── sound_module.py
 │   │
-│   ├── system/                      # Управление ОС
+│   ├── system/                           # Управление ОС
 │   │   ├── __init__.py
 │   │   └── system_control.py
 │   │
-│   ├── gui/                         # Пользовательский интерфейс
+│   ├── gui/                              # Пользовательский интерфейс
 │   │   ├── __init__.py
 │   │   ├── appearance.py
 │   │   ├── icons.py
 │   │   ├── main_window.py
 │   │   ├── palette.py
 │   │   ├── sidebar.py
-│   │   ├── styles.py
+│   │   ├── theme.py
 │   │   ├── widgets.py
 │   │   │
-│   │   └── tabs/                        # Вкладки интерфейса
-│   │       ├── __init__.py
-│   │       ├── command_editor/          # Редактор команд
-│   │       │   ├── __init__.py
-│   │       │   ├── commands_tab.py      # Вкладка команд
-│   │       │   ├── command_manager.py   # Менеджер команд
-│   │       │   ├── commands_list.py     # Список команд
-│   │       │   └── command_dialog.py    # Диалог команд
-│   │       │
-│   │       ├── settings/                # Настройки приложения
-│   │       │   ├── __init__.py
-│   │       │   ├── settings_tab.py      # Сборка страницы настроек
-│   │       │   ├── ai_settings.py       # Настройки облачной модели
-│   │       │   ├── appearance_settings.py # Настройки оформления
-│   │       │   └── api_key_input.py       # Компонент ввода API-ключа
-│   │       │
-│   │       ├── log_tab.py
-│   │       ├── mic_tab.py
-│   │       │
-│   │       └── chat/                    # Чат
-│   │           ├── __init__.py
-│   │           ├── chat_tab.py          # Главный компонент вкладки чата
-│   │           ├── welcome_screen.py    # Экран приветствия
-│   │           ├── chat_screen.py       # Отображение переписки
-│   │           ├── input_bar.py         # Панель ввода и отправки сообщений
-│   │           └── assistant_worker.py  # Фоновая работа с ассистентом
+│   │   ├── tabs/                         # Вкладки интерфейса
+│   │   │   ├── __init__.py
+│   │   │   │
+│   │   │   ├── command_editor/           # Редактор команд
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── commands_tab.py       # Вкладка команд
+│   │   │   │   ├── command_manager.py    # Менеджер команд
+│   │   │   │   ├── commands_list.py      # Список команд
+│   │   │   │   └── command_dialog.py     # Диалог команд
+│   │   │   │
+│   │   │   ├── settings/                 # Настройки приложения
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── settings_tab.py       # Сборка страницы настроек
+│   │   │   │   ├── ai_settings.py        # Настройки облачной модели
+│   │   │   │   ├── appearance_settings.py # Настройки оформления
+│   │   │   │   └── api_key_input.py      # Компонент ввода API-ключа
+│   │   │   │
+│   │   │   ├── log_tab.py
+│   │   │   ├── mic_tab.py
+│   │   │   │
+│   │   │   └── chat/                    # Чат
+│   │   │       ├── __init__.py
+│   │   │       ├── chat_tab.py           # Главный компонент вкладки чата
+│   │   │       ├── welcome_screen.py     # Экран приветствия
+│   │   │       ├── chat_screen.py        # Отображение переписки
+│   │   │       ├── input_bar.py          # Панель ввода и отправки сообщений
+│   │   │       └── assistant_worker.py   # Фоновая работа с ассистентом
+│   │   │
+│   │   └── styles/                      # Стили интерфейса (.qss)
+│   │       ├── base.qss                 # Общие стили
+│   │       ├── main_window.qss
+│   │       ├── sidebar.qss
+│   │       ├── chat_tab.qss
+│   │       ├── commands_tab.qss
+│   │       ├── log_tab.qss
+│   │       ├── mic_tab.qss
+│   │       └── settings_tab.qss
 │   │
-│   ├── integrations/                # Внешние интеграции
+│   ├── integrations/                    # Внешние интеграции
 │   │   ├── __init__.py
-│   │   └── llm_client.py            # Клиент для работы с LLM
+│   │   └── llm_client.py                # Клиент для работы с LLM
 │   │
-│   ├── network/                     # Сетевые функции
+│   ├── network/                         # Сетевые функции
 │   │   ├── __init__.py
 │   │   └── network.py
 │   │
-│   ├── planner/                     # Планировщик задач
+│   ├── planner/                         # Планировщик задач
 │   │   ├── __init__.py
 │   │   ├── scheduler.py
-│   │   └── reminder/                # Система напоминаний
+│   │   └── reminder/                    # Система напоминаний
 │   │       ├── __init__.py
 │   │       ├── parsing.py
 │   │       ├── message.py
 │   │       ├── manager.py
 │   │       ├── errors.py
-│   │       └── conversation.py      # Управление напоминаниями
+│   │       └── conversation.py          # Управление напоминаниями
 │   │
-│   ├── services/                    # Сервисы для контента
+│   ├── services/                        # Сервисы для контента
 │   │   ├── __init__.py
 │   │   ├── film_service.py
 │   │   ├── music_service.py
 │   │   └── web_driver_manager.py
 │   │
-│   └── config/                      # Конфигурация приложения
+│   └── config/                          # Конфигурация приложения
 │       ├── commands.json
 │       └── settings.json
 │
-├── assets/                          # Ресурсы приложения
+├── assets/                              # Ресурсы приложения
 │   ├── sounds/
 │   ├── vosk-model-small-ru-0.22/
 │   ├── img/
 │   └── main_applications/
 │
-├── logs/                            # Логи работы ассистента
+├── logs/                                # Логи работы ассистента
 │   └── assistant.log
 │
 ├── run.py
@@ -207,7 +218,7 @@ graph LR
 | `keyboard` | Эмуляция нажатия клавиш |
 | `APScheduler` | Планировщик задач |
 | `pyperclip` | Работа с буфером обмена |
-| `customtkinter` | Современный GUI интерфейс |
+| `PySide6` | Современный GUI интерфейс |
 
 ## Настройка ИИ-ответов
 

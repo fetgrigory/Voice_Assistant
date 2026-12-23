@@ -1,0 +1,5 @@
+/* Monospace keeps the time column aligned */
+QPlainTextEdit#log {
+    background: transparent; border: none;
+    font-family: "Consolas"; font-size: 12px;
+}

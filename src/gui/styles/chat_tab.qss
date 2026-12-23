@@ -1,0 +1,16 @@
+/* The frame draws the field, so that the send button looks like part of it */
+QFrame#inputBar { background: @SURFACE; border: 1px solid @BORDER; border-radius: 29px; }
+QLineEdit#chatEntry { background: transparent; border: none; padding: 0; font-size: 15px; }
+QPushButton#send {
+    min-height: 0; padding: 0; border: none; border-radius: 20px; background: @SURFACE_ALT;
+}
+/* Accent only when there is something to send */
+QPushButton#send[active="true"] { background: @ACCENT; }
+QPushButton#send[active="true"]:hover { background: @ACCENT_HOVER; }
+/* Separate fills tell the two sides apart at a glance */
+QFrame#userBubble { background: @BUBBLE_USER; border-radius: 20px; }
+QFrame#botBubble { background: @BUBBLE_BOT; border-radius: 20px; }
+QLabel#userText { color: @BUBBLE_USER_TEXT; font-size: 14px; }
+QLabel#botText { font-size: 14px; }
+QLabel#author { color: @MUTED; font-size: 11px; }
+QLabel#greeting { font-size: 30px; font-weight: bold; }

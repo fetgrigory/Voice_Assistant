@@ -1,51 +1,36 @@
 import logging
-import tkinter as tk
 
-import customtkinter as ctk
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QWidget
 
-from src.gui.styles import COLORS, FONT, create_button
+from src.gui.widgets import create_button
 
 logger = logging.getLogger(__name__)
 
 
-# The secret key must not be readable
-class ApiKeyInput(ctk.CTkFrame):
-    def __init__(self, parent, placeholder):
-        super().__init__(parent, fg_color="transparent")
+# Hidden input: the key must not be read over a shoulder or in a screenshot
+class ApiKeyInput(QWidget):
+    def __init__(self, placeholder):
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
 
-        self.entry = ctk.CTkEntry(
-            self,
-            placeholder_text=placeholder,
-            placeholder_text_color=COLORS["muted"],
-            font=(FONT, 13),
-            text_color=COLORS["text"],
-            fg_color=COLORS["surface_alt"],
-            border_color=COLORS["border"],
-            border_width=2,
-            corner_radius=18,
-            width=300,
-            height=36,
-            show="*"
-        )
-        self.entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
-
-        paste_button = create_button(self, "Вставить", self._paste, 90, "primary")
-        paste_button.pack(side="right")
+        self.entry = QLineEdit()
+        self.entry.setPlaceholderText(placeholder)
+        self.entry.setEchoMode(QLineEdit.EchoMode.Password)
+        layout.addWidget(self.entry, 1)
+        layout.addWidget(create_button("Вставить", self._paste, "primary"))
 
     def get(self):
-        return self.entry.get()
+        return self.entry.text()
 
     def set(self, value):
-        self.entry.delete(0, "end")
-        self.entry.insert(0, value)
+        self.entry.setText(value)
 
-    # Tk raises if there is no text
     def _paste(self):
-        try:
-            text = self.clipboard_get()
-        except tk.TclError:
-            logger.debug("Clipboard is empty or does not contain text")
-            return
-
+        text = QGuiApplication.clipboard().text()
         if text:
-            self.set(text)
+            self.set(text.strip())
+        else:
+            logger.debug("Clipboard is empty or does not contain text")

@@ -1,13 +1,13 @@
 import json
 import logging
 import os
+from pathlib import Path
 
 from src.gui import palette
 
-APPEARANCE_FILE = "src/config/appearance.json"
+APPEARANCE_FILE = str(Path(__file__).resolve().parents[1] / "config" / "appearance.json")
 MODES = ("Dark", "Light", "System")
 
-# The look that is used until the user changes it
 DEFAULTS = {
     "mode": "System",
     "accent": palette.DEFAULT_PRESET,
@@ -16,7 +16,7 @@ DEFAULTS = {
 }
 
 
-# Keeps only valid values: a wrong or a missing one is replaced with the default
+# The file can be edited by hand, so no value from it is trusted
 def validate(data):
     values = dict(DEFAULTS)
     if not isinstance(data, dict):
@@ -50,13 +50,10 @@ def load():
     return dict(DEFAULTS)
 
 
-# Writes to a temp file first, then atomically replaces the original
+# A crash in the middle of writing must not corrupt the saved file
 def save(values):
     try:
-        directory = os.path.dirname(APPEARANCE_FILE)
-        if directory:
-            os.makedirs(directory, exist_ok=True)
-
+        os.makedirs(os.path.dirname(APPEARANCE_FILE), exist_ok=True)
         temp_file = APPEARANCE_FILE + ".tmp"
         with open(temp_file, "w", encoding="utf-8") as file:
             json.dump(validate(values), file, ensure_ascii=False, indent=4)

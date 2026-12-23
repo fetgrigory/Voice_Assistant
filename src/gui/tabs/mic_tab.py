@@ -1,146 +1,86 @@
 import logging
-from tkinter import messagebox
 
-import customtkinter as ctk
 import sounddevice as sd
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox, QLineEdit, QMessageBox, QVBoxLayout, QWidget
 
-from ..styles import (COLORS, FONT, create_button, create_card,
-                     create_combobox, create_section_title)
+from src.gui.widgets import create_button, create_card, create_label, create_section_title
 
 
-# "Микрофон" tab: input device and assistant name (also the activation word)
-class MicrophoneTab:
-    def __init__(self, parent, assistant):
-        self.tab = parent
-        # Page background follows the window theme
-        self.tab.configure(fg_color=COLORS["bg"], corner_radius=0)
+class MicrophoneTab(QWidget):
+    def __init__(self, assistant):
+        super().__init__()
         self.assistant = assistant
-        self.device_combobox = None
-        self.assistant_name_var = None
-        self.assistant_name_entry = None
+        self._create_widgets()
 
-        self.create_widgets()
+    def _create_widgets(self):
+        layout = QVBoxLayout(self)
+        layout.addWidget(create_section_title(
+            "Настройки микрофона", "Управление устройством голосового ввода"
+        ))
 
-    def create_widgets(self):
-        self.tab.grid_columnconfigure(0, weight=1)
-        self.tab.grid_rowconfigure(0, weight=0)
-        self.tab.grid_rowconfigure(1, weight=0)
+        card = create_card()
+        content = QVBoxLayout(card)
+        content.setContentsMargins(20, 12, 20, 12)
 
-        create_section_title(
-            self.tab,
-            "Настройки микрофона",
-            "Управление устройством голосового ввода",
-            grid_kw={"row": 0, "column": 0, "sticky": "ew", "padx": 20, "pady": (10, 6)}
+        content.addWidget(create_label("Входное устройство", "heading"))
+        content.addWidget(create_label("Выберите микрофон, который будет использовать ассистент."))
+        self.device_combobox = QComboBox()
+        self.device_combobox.setFixedWidth(400)
+        self._fill_devices()
+        content.addWidget(self.device_combobox)
+
+        content.addSpacing(22)
+        content.addWidget(create_label("Имя ассистента", "heading"))
+        content.addWidget(create_label(
+            "Это имя также служит активационным словом. Вводите его так, как оно распознаётся речью."
+        ))
+        self.name_entry = QLineEdit(self.assistant.settings_manager.assistant_name)
+        self.name_entry.setFixedWidth(200)
+        content.addWidget(self.name_entry)
+
+        content.addSpacing(18)
+        content.addWidget(
+            create_button("Сохранить изменения", self.save_changes, "primary"),
+            alignment=Qt.AlignmentFlag.AlignLeft,
         )
 
-        settings_frame = create_card(self.tab)
-        settings_frame.grid(row=1, column=0, sticky="ew", padx=20, pady=6)
+        layout.addWidget(card)
+        layout.addStretch()
 
-        content = ctk.CTkFrame(settings_frame, fg_color="transparent")
-        content.pack(fill="x", padx=20, pady=12)
-
-        self.create_device_section(content)
-        self.create_name_section(content)
-
-        save_button = create_button(content, "Сохранить изменения", self.save_changes, 190, "primary")
-        save_button.pack(anchor="w", pady=(18, 0))
-
-    def create_device_section(self, content):
-        ctk.CTkLabel(
-            content,
-            text="Входное устройство",
-            font=(FONT, 16, "bold"),
-            text_color=COLORS["text"]
-        ).pack(anchor="w")
-
-        ctk.CTkLabel(
-            content,
-            text="Выберите микрофон, который будет использовать ассистент.",
-            font=(FONT, 12),
-            text_color=COLORS["muted"]
-        ).pack(anchor="w", pady=(5, 14))
-
-        saved_device = self.get_device_by_index(self.assistant.settings_manager.input_device)
-        self.device_combobox = create_combobox(content, self.get_input_devices(), width=400, height=38)
-        self.device_combobox.set(saved_device if saved_device else self.get_default_input_device())
-        self.device_combobox.pack(anchor="w")
-
-    def create_name_section(self, content):
-        ctk.CTkLabel(
-            content,
-            text="Имя ассистента",
-            font=(FONT, 16, "bold"),
-            text_color=COLORS["text"]
-        ).pack(anchor="w", pady=(22, 0))
-
-        ctk.CTkLabel(
-            content,
-            text="Это имя также служит активационным словом. Вводите его так, как оно распознаётся речью.",
-            font=(FONT, 12),
-            text_color=COLORS["muted"]
-        ).pack(anchor="w", pady=(5, 14))
-
-        self.assistant_name_var = ctk.StringVar(value=self.assistant.settings_manager.assistant_name)
-
-        self.assistant_name_entry = ctk.CTkEntry(
-            content,
-            textvariable=self.assistant_name_var,
-            font=(FONT, 13),
-            text_color=COLORS["text"],
-            fg_color=COLORS["surface_alt"],
-            border_color=COLORS["border"],
-            border_width=2,
-            corner_radius=20,
-            width=200,
-            height=40
-        )
-        self.assistant_name_entry.pack(anchor="w")
-
-    def get_device_by_index(self, index):
-        devices = sd.query_devices()
-        if 0 <= index < len(devices):
-            return f"{index}: {devices[index]['name']}"
-        return None
-
-    def get_input_devices(self):
-        devices = sd.query_devices()
-        input_devices = []
-        for i, device in enumerate(devices):
+    def _fill_devices(self):
+        for index, device in enumerate(sd.query_devices()):
             if device["max_input_channels"] > 0:
-                input_devices.append(f"{i}: {device['name']}")
-        return input_devices if input_devices else ["Нет доступных устройств ввода"]
+                self.device_combobox.addItem(f"{index}: {device['name']}", index)
 
-    def get_default_input_device(self):
-        default_input_device = sd.default.device[0]
-        devices = sd.query_devices()
-        if 0 <= default_input_device < len(devices):
-            return f"{default_input_device}: {devices[default_input_device]['name']}"
-        return "Выберите устройство ввода"
+        if not self.device_combobox.count():
+            self.device_combobox.addItem("Нет доступных устройств ввода")
+            return
 
-    # Single handler for the shared save button: applies both the device and the name
+        position = self.device_combobox.findData(self.assistant.settings_manager.input_device)
+        if position < 0:
+            position = self.device_combobox.findData(sd.default.device[0])
+        self.device_combobox.setPlaceholderText("Выберите устройство ввода")
+        self.device_combobox.setCurrentIndex(position)
+
     def save_changes(self):
         self.save_device()
         self.save_assistant_name()
 
-    # Saves the selected device and updates it in Assistant
     def save_device(self):
-        selected = self.device_combobox.get()
-        # Real devices look like "3: Name"; placeholder texts have no index
-        try:
-            device_index = int(selected.split(":")[0])
-        except ValueError:
+        index = self.device_combobox.currentData()
+        if index is None:
             logging.info("Устройство не выбрано.")
             return
 
         try:
-            self.assistant.set_input_device(device_index)
-            logging.info("Выбрано устройство: %s", selected)
+            self.assistant.set_input_device(index)
+            logging.info("Выбрано устройство: %s", self.device_combobox.currentText())
         except Exception as e:
-            messagebox.showerror("Ошибка", f"Не удалось сохранить устройство: {e}")
+            QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить устройство: {e}")
 
-    # Updates the name and the activation word in Assistant
     def save_assistant_name(self):
         try:
-            self.assistant.set_assistant_name(self.assistant_name_var.get())
+            self.assistant.set_assistant_name(self.name_entry.text())
         except Exception as e:
-            messagebox.showerror("Ошибка", f"Не удалось сохранить имя: {e}")
+            QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить имя: {e}")

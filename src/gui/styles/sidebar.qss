@@ -1,0 +1,13 @@
+QFrame#sidebar { background: @SURFACE; border-right: 1px solid @BORDER; }
+/* Scoped to the sidebar, so menu buttons do not inherit the pill shape */
+#sidebar QPushButton {
+    min-height: 42px; padding: 0 12px; text-align: left;
+    border: none; border-radius: 12px; background: transparent;
+    font-size: 14px; color: @MUTED;
+}
+#sidebar QPushButton:hover { background: @HOVER; }
+#sidebar QPushButton:checked { background: @ACCENT_SOFT; color: @TEXT; font-weight: bold; }
+#sidebar QPushButton#fold { min-height: 36px; font-size: 12px; }
+/* Only the icon is left, so it has to sit in the middle */
+#sidebar QPushButton[folded="true"] { text-align: center; padding: 0; }
+#sidebar QLabel#badge { color: @ERROR; font-weight: bold; }

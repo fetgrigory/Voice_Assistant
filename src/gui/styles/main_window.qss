@@ -1,0 +1,4 @@
+/* Pages share the window color; scroll areas need it set on their content */
+QStackedWidget { background: @BG; }
+QScrollArea#page { background: transparent; }
+QWidget#pageContent { background: @BG; }

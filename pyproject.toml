@@ -7,7 +7,6 @@ requires-python = ">=3.13"
 dependencies = [
     "apscheduler>=3.11.3",
     "beautifulsoup4==4.12.2",
-    "customtkinter==5.2.2",
     "dateparser>=1.5.1",
     "fake-useragent==2.2.0",
     "feedparser==6.0.12",
@@ -17,6 +16,7 @@ dependencies = [
     "piper-tts>=1.8.0",
     "pygame==2.6.1",
     "pyperclip==1.9.0",
+    "pyside6>=6.12.1",
     "pywin32==310",
     "rapidfuzz==3.13.0",
     "requests==2.32.3",

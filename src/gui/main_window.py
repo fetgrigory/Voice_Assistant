@@ -1,154 +1,90 @@
-import threading
-
-import customtkinter as ctk
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from src.gui.sidebar import Sidebar
-from src.gui.tabs.mic_tab import MicrophoneTab
-from src.gui.tabs.command_editor.commands_tab import CommandsTab
 from src.gui.tabs.chat.chat_tab import ChatTab
+from src.gui.tabs.command_editor.commands_tab import CommandsTab
 from src.gui.tabs.log_tab import LogTab
+from src.gui.tabs.mic_tab import MicrophoneTab
 from src.gui.tabs.settings.settings_tab import SettingsTab
-from src.gui.styles import COLORS, apply_theme
+from src.gui.theme import apply_theme
 
 
-# Graphical interface of the voice assistant
-class VoiceAssistantApp:
+# The assistant has to shut down first, so it decides when the window closes
+class MainWindow(QMainWindow):
+    def __init__(self, on_close):
+        super().__init__()
+        self._on_close = on_close
+
+    def closeEvent(self, event):
+        event.ignore()
+        self._on_close()
+
+
+class VoiceAssistantApp(QObject):
+    close_requested = Signal()
+
     def __init__(self, assistant):
+        app = QApplication.instance() or QApplication([])
+        super().__init__()
+        self.app = app
+        self.app.setStyle("Fusion")
         self.assistant = assistant
-        self._close_requested = threading.Event()
+        self.close_requested.connect(self._close, Qt.ConnectionType.QueuedConnection)
 
-        self.root = ctk.CTk()
-        self.root.title("Голосовой помощник")
-        self.root.geometry("1200x760")
-        self.root.minsize(900, 680)
-        self.root.resizable(True, True)
-        self.root.protocol("WM_DELETE_WINDOW", self.assistant.finish)
+        self.window = MainWindow(assistant.finish)
+        self.window.setWindowTitle("Голосовой помощник")
+        self.window.resize(1200, 760)
+        self.window.setMinimumSize(900, 680)
 
-        apply_theme()
-        self.root.configure(fg_color=COLORS["bg"])
-
-        self.rebuild_job = None
+        self.apply_theme()
         self.create_widgets()
+        self.app.styleHints().colorSchemeChanged.connect(lambda _: self.apply_theme())
 
-    # Create all UI widgets; state holds what has to be put back when the interface is built again
-    def create_widgets(self, state=None):
-        state = state or {}
-        tab_name = state.get("tab", "mic")
+    def create_widgets(self):
+        central = QWidget()
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        # Main container for sidebar and content area
-        self.main_frame = ctk.CTkFrame(self.root, fg_color=COLORS["bg"], corner_radius=0)
-        self.main_frame.pack(fill="both", expand=True)
+        self.sidebar = Sidebar(on_navigate=self.show_tab, active="mic")
+        self.stack = QStackedWidget()
+        self.stack.setContentsMargins(20, 20, 20, 20)
 
-        # Sidebar navigation
-        self.sidebar = Sidebar(
-            self.main_frame,
-            on_navigate=self.on_navigate,
-            width=250,
-            active="home_tab" if tab_name == "home" else tab_name,
-            folded=state.get("folded", False)
-        )
-        self.sidebar.pack(side="left", fill="y")
-
-        # Content area for tabs
-        self.content_frame = ctk.CTkFrame(self.main_frame, fg_color=COLORS["bg"], corner_radius=0)
-        self.content_frame.pack(side="right", fill="both", expand=True)
-
-        # Initialize tabs without displaying them yet
-        self.mic_tab = MicrophoneTab(ctk.CTkFrame(self.content_frame), self.assistant)
-        self.commands_tab = CommandsTab(ctk.CTkFrame(self.content_frame), self.root, self.assistant)
-        self.chat_tab = ChatTab(ctk.CTkFrame(self.content_frame), self.assistant, state.get("chat"))
-        self.log_tab = LogTab(ctk.CTkFrame(self.content_frame), state.get("log_lines"))
-        self.settings_tab = SettingsTab(
-            ctk.CTkFrame(self.content_frame),
-            self.assistant,
-            self.schedule_rebuild,
-            state.get("api_key", "")
-        )
-
-        # Show microphone tab by default
-        self.current_tab = tab_name
-        self.show_tab(tab_name)
-
-    # A widget cannot repaint itself with new colors, so the interface is built again a moment later
-    def schedule_rebuild(self):
-        if self.rebuild_job is None:
-            self.rebuild_job = self.root.after(40, self.rebuild_interface)
-
-    # Build the interface again with the new look and put back the open tab, the chat, the log and the typed key
-    def rebuild_interface(self):
-        self.rebuild_job = None
-
-        state = {
-            "tab": self.current_tab,
-            "folded": self.sidebar.folded,
-            "chat": self.chat_tab.history,
-            "log_lines": list(self.log_tab.lines),
-            "api_key": self.settings_tab.api_key_entry.get(),
+        self.log_tab = LogTab()
+        self.tabs = {
+            "mic": MicrophoneTab(self.assistant),
+            "commands": CommandsTab(self.assistant),
+            "home_tab": ChatTab(self.assistant),
+            "log": self.log_tab,
+            "settings": SettingsTab(self.assistant, self.apply_theme),
         }
+        for tab in self.tabs.values():
+            self.stack.addWidget(tab)
 
-        self.log_tab.close()
-        self.main_frame.destroy()
-        self.root.configure(fg_color=COLORS["bg"])
-        self.create_widgets(state)
+        layout.addWidget(self.sidebar)
+        layout.addWidget(self.stack, 1)
+        self.window.setCentralWidget(central)
 
-    # Hide all tabs and display the selected one
-    def show_tab(self, tab_name):
-        self.mic_tab.tab.pack_forget()
-        self.commands_tab.tab.pack_forget()
-        self.chat_tab.tab.pack_forget()
-        self.log_tab.tab.pack_forget()
-        self.settings_tab.tab.pack_forget()
+    def apply_theme(self):
+        apply_theme(self.app)
+        if hasattr(self, "sidebar"):
+            self.sidebar.refresh_icons()
+        if hasattr(self, "log_tab"):
+            self.log_tab.refresh()
 
-        if tab_name == "mic":
-            self.mic_tab.tab.pack(fill="both", expand=True, padx=20, pady=20)
-        elif tab_name == "commands":
-            self.commands_tab.tab.pack(fill="both", expand=True, padx=20, pady=20)
-        elif tab_name == "home":
-            self.chat_tab.tab.pack(fill="both", expand=True, padx=20, pady=20)
-        elif tab_name == "log":
-            self.log_tab.tab.pack(fill="both", expand=True, padx=20, pady=20)
-        elif tab_name == "settings":
-            self.settings_tab.tab.pack(fill="both", expand=True, padx=20, pady=20)
+    def show_tab(self, name):
+        self.stack.setCurrentWidget(self.tabs[name])
+        self.sidebar.set_active(name)
 
-        self.current_tab = tab_name
-
-    # Handle sidebar navigation events
-    def on_navigate(self, page):
-        if page == "mic":
-            self.show_tab("mic")
-            self.sidebar.set_active("mic")
-        elif page == "commands":
-            self.show_tab("commands")
-            self.sidebar.set_active("commands")
-        elif page == "home_tab":
-            self.show_tab("home")
-            self.sidebar.set_active("home_tab")
-        elif page == "log":
-            self.show_tab("log")
-            self.sidebar.set_active("log")
-        elif page == "settings":
-            self.show_tab("settings")
-            self.sidebar.set_active("settings")
-        else:
-            print(f"Opened section: {page}")
-
-    # Ask the interface to close
+    # A signal, because widgets may only be touched from the GUI thread
     def close_interface(self):
-        self._close_requested.set()
+        self.close_requested.emit()
 
-    # Close the window if requested
-    def _check_close_request(self):
-        if not self._close_requested.is_set():
-            self.root.after(100, self._check_close_request)
-            return
+    def _close(self):
+        self.log_tab.stop()
+        self.app.exit(0)  # not quit(): closeEvent would refuse it
 
-        if self.rebuild_job is not None:
-            self.root.after_cancel(self.rebuild_job)
-            self.rebuild_job = None
-        self.log_tab.close()
-        self.root.destroy()
-
-    # Launch the main event loop
     def start_interface(self):
-        self._check_close_request()
-        self.root.mainloop()
+        self.window.show()
+        self.app.exec()

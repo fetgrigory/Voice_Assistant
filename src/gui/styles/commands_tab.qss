@@ -1,0 +1,7 @@
+/* The card around the list already gives the background and the border */
+QListWidget#commandsList { background: transparent; border: none; outline: 0; }
+QListWidget#commandsList::item {
+    padding: 10px 12px; border-bottom: 1px solid @BORDER; color: @TEXT;
+}
+QListWidget#commandsList::item:selected { background: @ACCENT_SOFT; border-radius: 12px; }
+QLabel#dialogTitle { font-size: 21px; font-weight: bold; }

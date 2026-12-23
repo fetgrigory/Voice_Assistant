@@ -1,0 +1,4 @@
+/* Also used by the microphone tab, so that section headings match */
+QLabel#heading { font-size: 16px; font-weight: bold; }
+/* Same size and shape as the color circles next to it */
+QPushButton#addColor { min-height: 0; padding: 0; border-radius: 17px; border: 2px solid @BORDER; }

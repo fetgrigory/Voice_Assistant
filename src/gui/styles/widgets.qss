@@ -1,0 +1,15 @@
+/* A frame with a fill, because native lines ignore theme colors */
+QFrame#line { background: @BORDER; border: none; }
+QLabel#rowTitle { font-size: 14px; font-weight: bold; }
+
+QPushButton#segment { min-height: 34px; border-radius: 17px; font-size: 12px; }
+/* The chosen option looks like a primary button */
+QPushButton#segment:checked { background: @ACCENT; color: @ACCENT_TEXT; border-color: @ACCENT; }
+
+/* Styling one part of a slider drops the native look, so all parts are set */
+QSlider::groove:horizontal { height: 6px; border-radius: 3px; background: @BORDER; }
+QSlider::sub-page:horizontal { border-radius: 3px; background: @ACCENT_VIVID; }
+QSlider::handle:horizontal { width: 16px; margin: -5px 0; border-radius: 8px; background: @ACCENT_VIVID; }
+
+/* The system tooltip would not follow the chosen theme */
+QToolTip { background: @SURFACE; color: @TEXT; border: 1px solid @BORDER; padding: 5px 10px; }

@@ -1,202 +1,147 @@
-import customtkinter as ctk
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QPushButton, QSlider, QVBoxLayout, QWidget)
 
 from src.gui import palette
 from src.gui.icons import icon
-from src.gui.styles import COLORS, FONT, create_button
+from src.gui.theme import color
 
 
-# Small hint that appears when the pointer rests on a widget
-class Tooltip:
-    DELAY_MS = 450
-
-    def __init__(self, widget, text):
-        self.widget = widget
-        self.text = text
-        self.window = None
-        self._job = None
-        widget.bind("<Enter>", self._schedule, add="+")
-        widget.bind("<Leave>", self.hide, add="+")
-        widget.bind("<ButtonPress>", self.hide, add="+")
-        widget.bind("<Destroy>", self.hide, add="+")
-
-    def _schedule(self, _event=None):
-        self.hide()
-        self._job = self.widget.after(self.DELAY_MS, self.show)
-
-    def show(self):
-        self._job = None
-        if not self.text or not self.widget.winfo_exists():
-            return
-        window = ctk.CTkToplevel(self.widget, fg_color=COLORS["border"])
-        window.withdraw()
-        window.overrideredirect(True)
-        try:
-            window.attributes("-topmost", True)
-        except Exception:
-            pass
-        ctk.CTkLabel(
-            window,
-            text=self.text,
-            font=(FONT, 12),
-            text_color=COLORS["text"],
-            fg_color=COLORS["surface"],
-            corner_radius=8,
-            padx=10,
-            pady=5
-        ).pack(padx=1, pady=1)
-        window.update_idletasks()
-        x = self.widget.winfo_rootx() + self.widget.winfo_width() // 2 - window.winfo_reqwidth() // 2
-        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 8
-        screen_w, screen_h = self.widget.winfo_screenwidth(), self.widget.winfo_screenheight()
-        x = max(4, min(x, screen_w - window.winfo_reqwidth() - 4))
-        if y + window.winfo_reqheight() > screen_h - 4:
-            y = self.widget.winfo_rooty() - window.winfo_reqheight() - 8
-        window.geometry(f"+{x}+{y}")
-        window.deiconify()
-        self.window = window
-
-    def hide(self, _event=None):
-        if self._job is not None:
-            try:
-                self.widget.after_cancel(self._job)
-            except Exception:
-                pass
-            self._job = None
-        if self.window is not None:
-            try:
-                self.window.destroy()
-            except Exception:
-                pass
-            self.window = None
+def create_button(text, command=None, kind="secondary"):
+    button = QPushButton(text)
+    button.setProperty("kind", kind)
+    if command:
+        button.clicked.connect(lambda _=False: command())
+    return button
 
 
-# Thin line between the rows of a card
-def divider(master, pady=(12, 12)):
-    line = ctk.CTkFrame(master, height=1, fg_color=COLORS["border"])
-    line.pack(fill="x", pady=pady)
+def create_label(text, name="caption"):
+    label = QLabel(text)
+    label.setObjectName(name)
+    return label
+
+
+def create_card():
+    card = QFrame()
+    card.setObjectName("card")
+    return card
+
+
+def create_section_title(title, description=None):
+    frame = QWidget()
+    layout = QVBoxLayout(frame)
+    layout.addWidget(create_label(title, "title"))
+    if description:
+        layout.addWidget(create_label(description, "description"))
+    return frame
+
+
+def divider():
+    line = QFrame()
+    line.setObjectName("line")
+    line.setFixedHeight(1)
     return line
 
 
-# A line of the settings: the name and a hint on the left, the control on the right (or under them)
-class SettingRow(ctk.CTkFrame):
-    def __init__(self, master, title, hint="", stacked=False):
-        super().__init__(master, fg_color="transparent")
-        self.grid_columnconfigure(0, weight=1)
+class SettingRow(QWidget):
+    def __init__(self, title, hint="", stacked=False):
+        super().__init__()
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setColumnStretch(0, 1)
 
-        texts = ctk.CTkFrame(self, fg_color="transparent")
-        texts.grid(row=0, column=0, sticky="w")
-
-        ctk.CTkLabel(
-            texts,
-            text=title,
-            font=(FONT, 14, "bold"),
-            text_color=COLORS["text"],
-            anchor="w"
-        ).pack(anchor="w")
-
+        texts = QVBoxLayout()
+        texts.addWidget(create_label(title, "rowTitle"))
         if hint:
-            ctk.CTkLabel(
-                texts,
-                text=hint,
-                font=(FONT, 12),
-                text_color=COLORS["muted"],
-                anchor="w",
-                justify="left",
-                wraplength=560 if stacked else 340
-            ).pack(anchor="w")
+            label = create_label(hint)
+            label.setWordWrap(True)
+            label.setMinimumWidth(340)
+            texts.addWidget(label)
+        grid.addLayout(texts, 0, 0)
 
-        self.control = ctk.CTkFrame(self, fg_color="transparent")
+        self.control = QWidget()
+        self.control_layout = QHBoxLayout(self.control)
+        self.control_layout.setContentsMargins(0, 0, 0, 0)
         if stacked:
-            self.control.grid(row=1, column=0, sticky="w", pady=(10, 0))
+            grid.addWidget(self.control, 1, 0, Qt.AlignmentFlag.AlignLeft)
         else:
-            self.control.grid(row=0, column=1, sticky="e", padx=(16, 0))
+            grid.addWidget(self.control, 0, 1, Qt.AlignmentFlag.AlignRight)
 
 
-# A row of buttons of which one is chosen: options are (key, caption) pairs, command gets the key
-class Segmented(ctk.CTkFrame):
-    def __init__(self, master, options, value, command=None, button_width=None, height=34):
-        super().__init__(master, fg_color="transparent")
-        self.command = command
-        self.value = value
+class Segmented(QWidget):
+    changed = Signal(str)
+
+    def __init__(self, options, value):
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.group = QButtonGroup(self)
         self.buttons = {}
-
-        for column, (key, caption) in enumerate(options):
-            width = button_width or max(70, 14 + 8 * len(caption))
-            button = create_button(self, caption, lambda k=key: self.choose(k), width, "secondary")
-            button.configure(height=height, corner_radius=height // 2, font=(FONT, 12))
-            button.grid(row=0, column=column, padx=(0 if column == 0 else 6, 0))
+        for key, caption in options:
+            button = QPushButton(caption)
+            button.setObjectName("segment")
+            button.setCheckable(True)
+            button.clicked.connect(lambda _=False, k=key: self.choose(k))
+            self.group.addButton(button)
+            layout.addWidget(button)
             self.buttons[key] = button
-
-        self.paint()
-
-    # The chosen button is filled with the accent, the others are outlined
-    def paint(self):
-        for key, button in self.buttons.items():
-            if key == self.value:
-                button.configure(
-                    fg_color=COLORS["accent"],
-                    hover_color=COLORS["accent_hover"],
-                    text_color=COLORS["accent_text"],
-                    border_width=0
-                )
-            else:
-                button.configure(
-                    fg_color="transparent",
-                    hover_color=COLORS["hover"],
-                    text_color=COLORS["text"],
-                    border_width=1
-                )
+        self.set(value)
 
     def set(self, key):
         self.value = key
-        self.paint()
+        self.buttons[key].setChecked(True)
 
     def choose(self, key):
-        changed = key != self.value
-        self.set(key)
-        if changed and self.command:
-            self.command(key)
+        if key != self.value:
+            self.value = key
+            self.changed.emit(key)
 
 
-# A round button filled with the color of an accent; the chosen one has a ring and a check mark
-class Swatch(ctk.CTkButton):
-    def __init__(self, master, accent, selected, command, tooltip=None, size=34):
-        family = palette.accent_family(accent)
-        vivid = palette.build_scheme(family)["ACCENT_VIVID"]
-        self.accent = accent
-        super().__init__(
-            master,
-            text="",
-            width=size,
-            height=size,
-            corner_radius=size // 2,
-            fg_color=vivid,
-            hover_color=vivid,
-            border_width=3 if selected else 0,
-            border_color=COLORS["text"],
-            command=command,
-            image=icon("check", ("#FFFFFF", "#101010"), 16) if selected else None
+class Swatch(QPushButton):
+    def __init__(self, accent, selected, command, tooltip="", size=34):
+        super().__init__()
+        self.setObjectName("swatch")
+        self.setFixedSize(size, size)
+        self.setIconSize(QSize(16, 16))
+        self.setToolTip(tooltip)
+        self.clicked.connect(lambda _=False: command())
+
+        dark = QColor(color("BG")).lightness() < 128
+        vivid = palette.build_scheme(palette.accent_family(accent))["ACCENT_VIVID"][dark]
+        border = f"3px solid {color('TEXT')}" if selected else "none"
+        # The color is data, so it cannot live in a static .qss file
+        self.setStyleSheet(
+            f"QPushButton#swatch {{ background: {vivid}; border: {border}; "
+            f"border-radius: {size // 2}px; min-height: 0; padding: 0; }}"
         )
-        if tooltip:
-            self.tooltip = Tooltip(self, tooltip)
+        if selected:
+            self.setIcon(icon("check", "#101010" if dark else "#FFFFFF", 16))
 
 
-# A slider in the color of the accent: command(value) runs while it moves, release(value) when it is let go
-def create_slider(master, bounds, value, command=None, steps=None, release=None, **kwargs):
-    slider = ctk.CTkSlider(
-        master,
-        from_=bounds[0],
-        to=bounds[1],
-        number_of_steps=steps,
-        progress_color=COLORS["accent_vivid"],
-        button_color=COLORS["accent_vivid"],
-        button_hover_color=COLORS["accent_vivid"],
-        fg_color=COLORS["border"],
-        command=command,
-        **kwargs
-    )
-    slider.set(value)
-    if release is not None:
-        slider.bind("<ButtonRelease-1>", lambda _e: release(slider.get()), add="+")
-        slider.bind("<KeyRelease>", lambda _e: release(slider.get()), add="+")
-    return slider
+class ValueSlider(QSlider):
+    moved = Signal(float)
+    released = Signal(float)
+
+    def __init__(self, bounds, value, steps=None):
+        super().__init__(Qt.Orientation.Horizontal)
+        self.low, self.high = bounds
+        self.setRange(0, steps or 1000)
+        self.set_number(value)
+        self.valueChanged.connect(self._changed)
+        self.sliderReleased.connect(lambda: self.released.emit(self.number()))
+
+    def number(self):
+        return self.low + (self.high - self.low) * self.value() / self.maximum()
+
+    # Signals are blocked so that syncing the handle is not taken as a user change
+    def set_number(self, value):
+        self.blockSignals(True)
+        self.setValue(round((value - self.low) / (self.high - self.low) * self.maximum()))
+        self.blockSignals(False)
+
+    def _changed(self, _):
+        self.moved.emit(self.number())
+        if not self.isSliderDown():  # no release signal for keys or groove clicks
+            self.released.emit(self.number())

@@ -1,0 +1,32 @@
+/* Loaded first: later files override these defaults by more specific selectors */
+QWidget { font-family: "Segoe UI"; font-size: 13px; color: @TEXT; }
+QMainWindow, QDialog { background: @BG; }
+
+QPushButton {
+    min-height: 36px; padding: 0 16px; border-radius: 18px;
+    background: transparent; border: 1px solid @BORDER;
+}
+QPushButton:hover { background: @HOVER; }
+/* A property, not a name: any button can get a role and keep its own name */
+QPushButton[kind="primary"] { background: @ACCENT; color: @ACCENT_TEXT; border-color: @ACCENT; }
+QPushButton[kind="primary"]:hover { background: @ACCENT_HOVER; }
+QPushButton[kind="danger"] { background: @DANGER_BG; color: @ERROR; border-color: @DANGER_BG; }
+QPushButton[kind="danger"]:hover { background: @DANGER_HOVER; }
+
+QFrame#card { background: @SURFACE; border: 1px solid @BORDER; border-radius: 18px; }
+
+/* Without this, labels could paint a box over cards and bubbles */
+QLabel { background: transparent; }
+QLabel#title { font-size: 26px; font-weight: bold; }
+QLabel#description, QLabel#caption { color: @MUTED; }
+QLabel#caption { font-size: 12px; }
+
+QLineEdit, QComboBox {
+    min-height: 36px; padding: 0 14px; border-radius: 20px;
+    background: @SURFACE_ALT; border: 2px solid @BORDER;
+}
+QComboBox QAbstractItemView {
+    background: @SURFACE; selection-background-color: @ACCENT_SOFT; selection-color: @TEXT;
+}
+/* An editable combo box has its own field, which would get a second frame */
+QComboBox QLineEdit { min-height: 0; padding: 0; border: none; background: transparent; }
