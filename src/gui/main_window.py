@@ -84,6 +84,8 @@ class VoiceAssistantApp(QObject):
         self.close_requested.emit()
 
     def _close(self):
+        self.window.hide()
+        self.app.processEvents()
         self.log_tab.stop()
         self.app.exit(0)
 
