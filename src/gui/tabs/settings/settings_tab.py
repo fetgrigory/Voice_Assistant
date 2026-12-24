@@ -1,6 +1,5 @@
 from PySide6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
 
-from src.gui.tabs.settings.ai_settings import AISettings
 from src.gui.tabs.settings.appearance_settings import AppearanceSettings
 from src.gui.widgets import create_card, create_section_title
 
@@ -15,8 +14,6 @@ class SettingsTab(QWidget):
         self.page_layout = QVBoxLayout(content)
         self.page_layout.setContentsMargins(20, 10, 20, 14)
 
-        self._add_section("Настройки облачной модели",
-                          "Управление моделью ИИ и её ключом доступа", AISettings())
         self._add_section("Оформление", "Тема и цвета приложения меняются сразу",
                           AppearanceSettings(on_appearance_change))
         self.page_layout.addStretch()

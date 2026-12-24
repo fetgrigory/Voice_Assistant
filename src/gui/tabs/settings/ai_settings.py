@@ -23,7 +23,6 @@ class AISettings(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        layout.addWidget(create_label("Настройки облачной модели", "heading"))
         layout.addWidget(create_label("Облачная модель:", "rowTitle"))
 
         self.model_combobox = QComboBox()

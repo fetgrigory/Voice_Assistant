@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from src.gui.sidebar import Sidebar
+from src.gui.tabs.ai_tab import AITab
 from src.gui.tabs.chat.chat_tab import ChatTab
 from src.gui.tabs.command_editor.commands_tab import CommandsTab
 from src.gui.tabs.log_tab import LogTab
@@ -54,6 +55,7 @@ class VoiceAssistantApp(QObject):
         self.log_tab = LogTab()
         self.tabs = {
             "mic": MicrophoneTab(self.assistant),
+            "ai": AITab(),
             "commands": CommandsTab(self.assistant),
             "home_tab": ChatTab(self.assistant),
             "log": self.log_tab,
@@ -83,7 +85,7 @@ class VoiceAssistantApp(QObject):
 
     def _close(self):
         self.log_tab.stop()
-        self.app.exit(0)  # not quit(): closeEvent would refuse it
+        self.app.exit(0)
 
     def start_interface(self):
         self.window.show()

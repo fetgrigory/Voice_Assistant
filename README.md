@@ -122,6 +122,7 @@ Voice_Assistant/
 │   │   │   │   └── api_key_input.py      # Компонент ввода API-ключа
 │   │   │   │
 │   │   │   ├── log_tab.py
+│   │   │   ├── ai_tab.py
 │   │   │   ├── mic_tab.py
 │   │   │   │
 │   │   │   └── chat/                    # Чат
@@ -139,7 +140,6 @@ Voice_Assistant/
 │   │       ├── chat_tab.qss
 │   │       ├── commands_tab.qss
 │   │       ├── log_tab.qss
-│   │       ├── mic_tab.qss
 │   │       └── settings_tab.qss
 │   │
 │   ├── integrations/                    # Внешние интеграции

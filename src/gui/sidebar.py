@@ -12,8 +12,8 @@ ICON_SIZE = 20
 
 class Sidebar(QFrame):
     GROUPS = [
-        [("Чат", "home_tab", "chat"), ("Команды", "commands", "terminal")],
-        [("Микрофон", "mic", "mic")],
+        [("Чат", "home_tab", "chat"), ("Команды", "commands", "terminal"),
+         ("Микрофон", "mic", "mic"), ("Мозг", "ai", "brain")],
         [("Журнал", "log", "document"), ("Настройки", "settings", "sliders")],
     ]
 
