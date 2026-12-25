@@ -1,6 +1,7 @@
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
+from src.gui.assistant_hud import Hud
 from src.gui.sidebar import Sidebar
 from src.gui.tabs.ai_tab import AITab
 from src.gui.tabs.chat.chat_tab import ChatTab
@@ -42,6 +43,9 @@ class VoiceAssistantApp(QObject):
         self.create_widgets()
         self.app.styleHints().colorSchemeChanged.connect(lambda _: self.apply_theme())
 
+        # Created after the theme, because it asks the theme for colors
+        self.hud = Hud(on_open_chat=self.open_chat, on_quit=assistant.finish)
+
     def create_widgets(self):
         central = QWidget()
         layout = QHBoxLayout(central)
@@ -79,16 +83,27 @@ class VoiceAssistantApp(QObject):
         self.stack.setCurrentWidget(self.tabs[name])
         self.sidebar.set_active(name)
 
+    # The small window gives way to the main one with the chat page
+    def open_chat(self):
+        self.hud.hide()
+        self.show_tab("home_tab")
+        self.window.show()
+        self.window.raise_()
+        self.window.activateWindow()
+
     # A signal, because widgets may only be touched from the GUI thread
     def close_interface(self):
         self.close_requested.emit()
 
     def _close(self):
+        self.hud.timer.stop()
+        self.hud.hover_timer.stop()
+        self.hud.hide()
         self.window.hide()
         self.app.processEvents()
         self.log_tab.stop()
         self.app.exit(0)
 
     def start_interface(self):
-        self.window.show()
+        self.hud.show()
         self.app.exec()

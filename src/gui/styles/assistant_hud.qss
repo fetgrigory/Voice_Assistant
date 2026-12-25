@@ -1,0 +1,37 @@
+/* The selectors start with #hud, so they win over base.qss, which is loaded later */
+QFrame#hudCard { background: @BG; border: 1px solid @BORDER; border-radius: 28px; }
+
+/* Small buttons: the sizes from base.qss do not fit into this window */
+QWidget#hud QPushButton {
+    min-width: 24px; min-height: 28px; max-height: 28px; padding: 0 6px;
+    border: none; border-radius: 14px; background: transparent; color: @MUTED;
+}
+QWidget#hud QPushButton:hover { background: @HOVER; color: @TEXT; }
+QWidget#hud QPushButton[off="true"] { color: @ERROR; }
+QWidget#hud QPushButton#stop { background: @HOVER; color: @TEXT; font-weight: bold; }
+QWidget#hud QPushButton#stop:hover { background: @DANGER_HOVER; }
+QWidget#hud QPushButton#hudSend { min-width: 30px; background: @SURFACE_ALT; }
+/* Accent only when there is something to send */
+QWidget#hud QPushButton#hudSend[active="true"] { background: @ACCENT; color: @ACCENT_TEXT; }
+QWidget#hud QPushButton#hudSend[active="true"]:hover { background: @ACCENT_HOVER; }
+
+QFrame#pill { background: @SURFACE; border: 1px solid @BORDER; border-radius: 18px; }
+QFrame#pill[live="true"] { background: @SURFACE_ALT; }
+QLabel#status { font-size: 15px; font-weight: bold; }
+QLabel#status[live="true"] { font-size: 13px; font-weight: normal; }
+QLabel#dot { font-size: 10px; color: @OFF; }
+QLabel#dot[on="true"] { color: @TEXT; }
+
+QFrame#hudBubble { background: @BUBBLE_BOT; border-radius: 20px; }
+QLabel#question, QLabel#hint { color: @MUTED; }
+QLabel#hint { font-size: 11px; }
+
+QFrame#hudInput, QFrame#toolbar { background: @SURFACE; border: 1px solid @BORDER; border-radius: 20px; }
+QWidget#hud QLineEdit#hudEntry { min-height: 28px; padding: 0 4px; background: transparent; border: none; }
+
+QWidget#hud QMenu { background: @SURFACE; border: 1px solid @BORDER; }
+QWidget#hud QMenu::item { padding: 6px 14px; }
+QWidget#hud QMenu::item:selected { background: @ACCENT_SOFT; }
+
+QLabel#readerTitle { font-size: 15px; font-weight: bold; }
+QTextEdit#readerText { background: @SURFACE; border: 1px solid @BORDER; border-radius: 14px; padding: 10px; }
