@@ -18,3 +18,4 @@ src/gui/tabs/__pycache__
 src/gui/tabs/chat/__pycache__
 src/gui/tabs/command_editor/__pycache__
 src/gui/tabs/settings/__pycache__
+src/gui/hud/__pycache__

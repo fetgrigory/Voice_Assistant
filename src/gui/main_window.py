@@ -1,7 +1,7 @@
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
-from src.gui.assistant_hud import Hud
+from src.gui.hud.hud_window import Hud
 from src.gui.sidebar import Sidebar
 from src.gui.tabs.ai_tab import AITab
 from src.gui.tabs.chat.chat_tab import ChatTab
@@ -96,7 +96,7 @@ class VoiceAssistantApp(QObject):
         self.close_requested.emit()
 
     def _close(self):
-        self.hud.timer.stop()
+        self.hud.animator.timer.stop()
         self.hud.hover_timer.stop()
         self.hud.hide()
         self.window.hide()

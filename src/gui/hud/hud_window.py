@@ -1,8 +1,4 @@
-import math
-import random
-
-from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -11,28 +7,17 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QPushButton,
-    QSizePolicy,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
-from src.gui.theme import color
+from src.gui.hud.animations import Avatar, HudAnimator
 
 # Name, role and the theme color of the face
 PERSONAS = [
     ("Астра", "исследователь", "ACCENT_VIVID"),
 ]
-
-
-# k=0 gives the first color, k=1 gives the second one
-def mix(a, b, k):
-    ca, cb = QColor(a), QColor(b)
-    return QColor(
-        round(ca.red() + (cb.red() - ca.red()) * k),
-        round(ca.green() + (cb.green() - ca.green()) * k),
-        round(ca.blue() + (cb.blue() - ca.blue()) * k),
-    )
 
 
 def make_button(text, callback=None, name=None):
@@ -59,92 +44,6 @@ def set_property(widget, name, value):
     widget.setProperty(name, value)
     widget.style().unpolish(widget)
     widget.style().polish(widget)
-
-
-# The animated face of the assistant
-class Avatar(QWidget):
-    clicked = Signal()
-
-    def __init__(self):
-        super().__init__()
-        self.mood = "idle"
-        self.color = PERSONAS[0][2]
-        self.phase = 0.0
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-    def set_mood(self, mood):
-        self.mood = mood
-        self.update()
-
-    def set_persona_color(self, color):
-        self.color = color
-        self.update()
-
-    def advance(self):
-        self.phase += 0.033
-        self.update()
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit()
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        back, face, text = color("BG"), color(self.color), color("TEXT")
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        size = min(self.width(), self.height())
-        cx, cy = self.width() / 2, self.height() / 2
-        center = QPoint(int(cx), int(cy))
-        amp = {"idle": .015, "listening": .04, "thinking": .02, "speaking": .05}[self.mood]
-        radius = size * .34 * (1 + amp * math.sin(self.phase * 2.2))
-
-        # Glow
-        painter.setPen(Qt.PenStyle.NoPen)
-        for i in range(9, 0, -1):
-            glow = int(radius + i * size * .014)
-            painter.setBrush(mix(back, face, .03 * (10 - i)))
-            painter.drawEllipse(center, glow, glow)
-
-        # Body and highlight
-        painter.setPen(QPen(mix(back, face, .75), 2))
-        painter.setBrush(mix(back, face, .20))
-        painter.drawEllipse(center, int(radius), int(radius))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(mix(back, face, .32))
-        width = radius * .55
-        painter.drawEllipse(QRectF(cx - radius * .55, cy - radius * .62, width, width * .6))
-
-        # Eyes
-        blink = .15 if self.phase % 4.0 < .12 else 1.0
-        painter.setBrush(QColor(text))
-        for dx in (-.32, .32):
-            ex, ey = cx + radius * dx, cy - radius * .12
-            painter.drawEllipse(QRectF(ex - radius * .09, ey - radius * .17 * blink,
-                                       radius * .18, radius * .34 * blink))
-
-        # Mouth
-        if self.mood == "speaking":
-            height = radius * .12 * (.3 + abs(math.sin(self.phase * 9)))
-            painter.drawEllipse(QRectF(cx - radius * .16, cy + radius * .3 - height,
-                                       radius * .32, height * 2))
-        else:
-            painter.setPen(QPen(QColor(text), 2))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawArc(QRectF(cx - radius * .22, cy + radius * .12,
-                                   radius * .44, radius * .34), 210 * 16, 120 * 16)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        if self.mood == "listening":
-            progress = (self.phase * 1.2) % 1
-            ring = int(radius * (1.1 + .3 * progress))
-            painter.setPen(QPen(mix(face, back, progress), 2))
-            painter.drawEllipse(center, ring, ring)
-        elif self.mood == "thinking":
-            ring = radius * 1.18
-            painter.setPen(QPen(QColor(face), 3))
-            painter.drawArc(QRectF(cx - ring, cy - ring, 2 * ring, 2 * ring),
-                            int(-self.phase * 220 * 16), 80 * 16)
 
 
 class Reader(QDialog):
@@ -193,7 +92,6 @@ class Hud(QWidget):
         self.cap_waiting = False
         self.corners_shown = False
         self.drag_pos = None
-        self.phase = 0.0
 
         self.create_widgets()
         self.create_timers()
@@ -240,7 +138,7 @@ class Hud(QWidget):
         root.addLayout(row)
 
     def create_avatar(self, root):
-        self.avatar = Avatar()
+        self.avatar = Avatar(PERSONAS[0][2])
         self.avatar.setFixedSize(self.AVATAR_BIG, self.AVATAR_BIG)
         self.avatar.clicked.connect(self.avatar_clicked)
         root.addWidget(self.avatar, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -335,9 +233,7 @@ class Hud(QWidget):
             action.triggered.connect(lambda _=False, p=persona: self.set_persona(p))
 
     def create_timers(self):
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.tick)
-        self.timer.start(33)
+        self.animator = HudAnimator(self, set_property)
 
         self.hover_timer = QTimer(self)
         self.hover_timer.timeout.connect(self.hover_poll)
@@ -462,18 +358,6 @@ class Hud(QWidget):
     def to_tray(self):
         self.hide()
         QTimer.singleShot(2500, self.show)
-
-    def tick(self):
-        self.phase += .033
-        self.avatar.advance()
-        if self.mood != "idle":
-            on = math.sin(self.phase * 3.5) > -.3
-            set_property(self.dot, "on", on)
-        if self.mood == "listening":
-            self.level.setText(random.choice(("▂▅▇▅▂", "▃▆▅▆▃")))
-        if self.cap_waiting and self.mood == "thinking":
-            active = int(self.phase * 3) % 3
-            self.bot.setText("  ".join("●" if i == active else "○" for i in range(3)))
 
     def hover_poll(self):
         inside = self.rect().contains(self.mapFromGlobal(self.cursor().pos()))
