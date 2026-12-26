@@ -1,4 +1,6 @@
 import logging
+import threading
+
 import sounddevice as sd
 
 from piper import PiperVoice
@@ -21,24 +23,87 @@ class TTS:
             length_scale=1.0,
         )
 
+        self.enabled = True
+        # Called as listener(speaking, text) from the speaking thread
+        self.listener = None
+
+        # One phrase at a time
+        self._speak_lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        # Changes on every stop, so older phrases are dropped
+        self._generation = 0
+        self._muted_threads = set()
+
+    # Stop the current phrase and drop the waiting ones
+    def stop(self):
+        with self._state_lock:
+            self._generation += 1
+            sd.stop()
+
+    # Silence everything a cancelled request still wants to say
+    def mute_thread(self, thread_id):
+        with self._state_lock:
+            self._muted_threads.add(thread_id)
+
+    def unmute_thread(self, thread_id):
+        with self._state_lock:
+            self._muted_threads.discard(thread_id)
+
+    def _cancelled(self, generation):
+        with self._state_lock:
+            return (
+                not self.enabled
+                or generation != self._generation
+                or threading.get_ident() in self._muted_threads
+            )
+
+    def _notify(self, speaking, text):
+        if self.listener:
+            try:
+                self.listener(speaking, text)
+            except Exception:
+                logger.exception("TTS listener error")
+
     def speak(self, message):
         message_str = str(message)
 
         if not message_str.strip():
             return
 
-        logger.info("Speaking: %s", message_str)
+        with self._state_lock:
+            generation = self._generation
 
-        try:
-            for chunk in self.voice.synthesize(
-                message_str,
-                syn_config=self.syn_config
-            ):
-                sd.play(
-                    chunk.audio_int16_array,
-                    samplerate=chunk.sample_rate
-                )
-                sd.wait()
+        with self._speak_lock:
+            if self._cancelled(generation):
+                return
 
-        except Exception as e:
-            logger.exception("Piper TTS error %s", e)
+            logger.info("Speaking: %s", message_str)
+
+            try:
+                self._notify(True, message_str)
+
+                for chunk in self.voice.synthesize(
+                    message_str,
+                    syn_config=self.syn_config
+                ):
+                    # Stop must not slip in between the check and the playback
+                    with self._state_lock:
+                        if (
+                            not self.enabled
+                            or generation != self._generation
+                            or threading.get_ident() in self._muted_threads
+                        ):
+                            break
+
+                        sd.play(
+                            chunk.audio_int16_array,
+                            samplerate=chunk.sample_rate
+                        )
+
+                    sd.wait()
+
+            except Exception:
+                logger.exception("Piper TTS error")
+
+            finally:
+                self._notify(False, message_str)

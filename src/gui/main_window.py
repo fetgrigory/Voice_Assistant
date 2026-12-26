@@ -44,7 +44,11 @@ class VoiceAssistantApp(QObject):
         self.app.styleHints().colorSchemeChanged.connect(lambda _: self.apply_theme())
 
         # Created after the theme, because it asks the theme for colors
-        self.hud = Hud(on_open_chat=self.open_chat, on_quit=assistant.finish)
+        self.hud = Hud(
+            on_open_chat=self.open_chat,
+            on_quit=assistant.finish,
+            assistant=assistant,
+        )
 
     def create_widgets(self):
         central = QWidget()

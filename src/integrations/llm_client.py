@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 
 from openai import OpenAI
@@ -54,25 +55,32 @@ class LLMClient:
         # Dialog storage
         self.messages = []
 
+        # Voice, chat and HUD share one history, so requests go one by one
+        self._lock = threading.Lock()
+
     # Sends a message to the AI model and returns the response
     def ask(self, message: str) -> str:
-        self._init_cloud_client()
+        with self._lock:
+            return self._ask(message)
 
+    def _ask(self, message: str) -> str:
         # Adding the user's message to the history
         self.messages.append({
             "role": "user",
             "content": message
         })
 
-        # Creating a payload with system prompt and message history
-        payload = [
-            {
-                "role": "system",
-                "content": self.system_prompt
-            }
-        ] + self.messages
-
         try:
+            self._init_cloud_client()
+
+            # Creating a payload with system prompt and message history
+            payload = [
+                {
+                    "role": "system",
+                    "content": self.system_prompt
+                }
+            ] + self.messages
+
             # First: cloud model (Z.AI), if API key is available
             if self.cloud_client is not None:
                 try:
@@ -109,4 +117,5 @@ class LLMClient:
             return response_text
 
         except Exception as e:
+            self.messages.pop()
             return f"Ошибка при работе с нейросетью: {e}"
