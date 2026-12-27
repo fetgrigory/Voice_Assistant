@@ -73,7 +73,6 @@ class Reader(QDialog):
         layout.addWidget(text)
 
 
-# The small floating window shown on startup
 class Hud(QWidget):
     AVATAR_BIG, AVATAR_SMALL = 228, 150
 
@@ -121,7 +120,7 @@ class Hud(QWidget):
         self.full_question = ""
         self.full_answer = ""
 
-        # Widgets, filled and placed by the create_* methods
+        # Created here, so all attributes are visible in one place
         self.corner_buttons = []
         self.avatar = Avatar(PERSONAS[0][2])
         self.pill = make_card("pill")
@@ -220,7 +219,6 @@ class Hud(QWidget):
         layout.setContentsMargins(4, 3, 4, 2)
         layout.setSpacing(7)
 
-        # The card with the last question and answer
         cap_layout = QVBoxLayout(self.cap)
         cap_layout.setContentsMargins(13, 9, 13, 7)
         self.you.setWordWrap(True)
@@ -233,7 +231,6 @@ class Hud(QWidget):
         cap_layout.addWidget(more, alignment=Qt.AlignmentFlag.AlignRight)
         layout.addWidget(self.cap)
 
-        # The text input
         ask_layout = QVBoxLayout(self.ask)
         ask_layout.setContentsMargins(9, 7, 9, 5)
         self.entry.setPlaceholderText("Спросите что-нибудь…")
@@ -299,11 +296,39 @@ class Hud(QWidget):
             set_property(self.dot, "on", False)
         self.avatar.set_mood(state)
 
+    # The click itself is the call, so the activation word is not needed
     def avatar_clicked(self):
         if self.mood == "idle" and not self.muted:
+            self.cancel_request()
+            with self._request_lock:
+                request_id = self._request_id
+            self.hide_cap()
             self.set_state("listening")
+            # The result arrives in the voice thread, so it is posted to the UI
+            self.assistant.request_listen(
+                lambda text, error: self._posted.emit(
+                    lambda: self.on_heard(request_id, text, error)
+                )
+            )
         elif self.mood == "listening":
+            self.cancel_request()
             self.set_state("idle")
+
+    def on_heard(self, request_id, text, error):
+        with self._request_lock:
+            if request_id != self._request_id:
+                return
+
+        if text:
+            self.submit(text)
+            return
+
+        self.set_state("idle")
+        self.show_cap("—")
+        self.show_answer(
+            f"Ошибка микрофона: {error}" if error else "Не расслышал, повторите."
+        )
+        self.start_cap_timer()
 
     def stop(self):
         self.cancel_request()
@@ -312,6 +337,8 @@ class Hud(QWidget):
 
     # The request itself cannot be interrupted, so its reply is ignored
     def cancel_request(self):
+        self.assistant.cancel_listen()
+
         with self._request_lock:
             self._request_id += 1
             thread_ids = list(self._threads)
@@ -324,8 +351,10 @@ class Hud(QWidget):
 
     def toggle_mic(self):
         self.muted = not self.muted
+        self.assistant.speech_recognizer.set_muted(self.muted)
         self.refresh_toolbar()
         if self.muted and self.mood == "listening":
+            self.cancel_request()
             self.set_state("idle")
 
     def toggle_voice(self):
@@ -362,15 +391,17 @@ class Hud(QWidget):
 
     def send(self):
         question = self.entry.text().strip()
-        if not question:
-            return
+        if question:
+            self.entry.clear()
+            self.submit(question)
 
+    # One path, so a spoken question behaves like a typed one
+    def submit(self, question):
         self.cancel_request()
 
         with self._request_lock:
             request_id = self._request_id
 
-        self.entry.clear()
         self.ask_open = False
         self.set_state("thinking")
         self.show_cap(question)
@@ -381,7 +412,7 @@ class Hud(QWidget):
             on_error=lambda error: self.on_reply(request_id, f"Ошибка: {error}"),
         )
 
-    # Runs in the worker thread
+    # The thread is remembered, so a cancelled request can be muted
     def _process(self, request):
         request_id, question = request
         thread_id = threading.get_ident()
@@ -402,7 +433,7 @@ class Hud(QWidget):
 
             self.assistant.tts.unmute_thread(thread_id)
 
-    # Runs in the speaking thread, only HUD requests matter here
+    # Voice commands also speak, but they must not change the HUD
     def _on_tts(self, speaking, text):
         with self._request_lock:
             request_id = self._threads.get(threading.get_ident())
@@ -435,7 +466,13 @@ class Hud(QWidget):
             return
 
         # Keep the phrase a command has already spoken
-        if not (response in (None, "Команда выполнена") and self.full_answer):
+        spoken_results = (
+            None,
+            "Команда выполнена",
+            "Напоминание обработано",
+            "Напоминание отменено",
+        )
+        if not (response in spoken_results and self.full_answer):
             self.show_answer(response or "Не удалось выполнить команду.")
 
         self.set_state("idle")

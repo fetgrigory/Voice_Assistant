@@ -9,7 +9,6 @@ from piper.config import SynthesisConfig
 logger = logging.getLogger(__name__)
 
 
-# Text-to-Speech module
 class TTS:
     def __init__(self):
         model_path = "ru_RU-irina-medium.onnx"
@@ -26,15 +25,17 @@ class TTS:
         self.enabled = True
         # Called as listener(speaking, text) from the speaking thread
         self.listener = None
+        # Set while a phrase is playing, the recognizer checks it
+        self.speaking = threading.Event()
 
-        # One phrase at a time
+        # Overlapping phrases would cut each other off
         self._speak_lock = threading.Lock()
         self._state_lock = threading.Lock()
         # Changes on every stop, so older phrases are dropped
         self._generation = 0
         self._muted_threads = set()
 
-    # Stop the current phrase and drop the waiting ones
+    # Waiting phrases are dropped too, or they would play right after stop
     def stop(self):
         with self._state_lock:
             self._generation += 1
@@ -80,6 +81,7 @@ class TTS:
             logger.info("Speaking: %s", message_str)
 
             try:
+                self.speaking.set()
                 self._notify(True, message_str)
 
                 for chunk in self.voice.synthesize(
@@ -106,4 +108,5 @@ class TTS:
                 logger.exception("Piper TTS error")
 
             finally:
+                self.speaking.clear()
                 self._notify(False, message_str)

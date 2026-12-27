@@ -22,26 +22,31 @@ from src.speech.tts_module import TTS
 
 logger = logging.getLogger(__name__)
 
-# Path to the commands file
+# Resolved from this file, so the launch folder does not matter
 COMMANDS_PATH = Path(__file__).resolve().parents[1] / 'config' / 'commands.json'
 
 
 class Assistant:
     def __init__(self):
-        # Flag that tells the voice loop to stop
+        # Events let the voice thread be interrupted while it is waiting
         self._stop_event = threading.Event()
+        self._wake_event = threading.Event()
+        self._listen_cancel = threading.Event()
+        self._listen_request = None
+
+        # Only one thread may talk to the user through the microphone
+        self._mic_lock = threading.RLock()
+        self._counter_lock = threading.Lock()
+        self._external_commands = 0
 
         with COMMANDS_PATH.open('r', encoding='utf-8') as f:
             self.commands = json.load(f)['commands']
-
-        # Initialize settings
         self.settings_manager = SettingsManager()
-
-        # Initialize database
         init_db()
 
         self.tts = TTS()
         self.speech_recognizer = SpeechRecognizer(input_device=self.settings_manager.input_device)
+        self.speech_recognizer.speaking = self.tts.speaking
         self.sound_player = SoundPlayer()
         self.network_actions = NetworkActions()
         self.system_control = SystemControl(self.tts.speak, self.speech_recognizer.listen_command)
@@ -50,14 +55,12 @@ class Assistant:
         self.reminder_scheduler = ReminderScheduler()
         self.reminder_scheduler.start_reminder_polling(self.tts.speak)
 
-        # Initialize interactive media service
         self.interactive_media = InteractiveMediaService(
             tts=self.tts,
             speech_recognizer=self.speech_recognizer,
             network_actions=self.network_actions
         )
 
-        # Initialize command dispatcher
         self.command_processor = CommandDispatcher(
             tts=self.tts,
             speech_recognizer=self.speech_recognizer,
@@ -81,7 +84,7 @@ class Assistant:
         finally:
             self._shutdown()
 
-    # Set the input device and save the settings
+    # The recognizer is updated too, so no restart is needed
     def set_input_device(self, device_index):
         self.settings_manager.set_input_device(device_index)
         self.speech_recognizer.input_device = device_index
@@ -90,25 +93,25 @@ class Assistant:
     def set_assistant_name(self, name):
         self.settings_manager.set_assistant_name(name)
 
-    # Toggle microphone
     def toggle_microphone(self, state: bool):
         self.system_control.toggle_system_microphone()
         self.speech_recognizer.set_muted(state)
 
-    # Open the specified file
     def start_file(self, file_path):
         self.interactive_media.start_file(file_path)
 
-    # Stop the assistant
+    # Can be requested more than once, but the interface is closed only once
     def finish(self):
         if self._stop_event.is_set():
             return
         self._stop_event.set()
         self.interface_manager.close_interface()
 
-    # Release resources after the interface has closed
     def _shutdown(self):
         self._stop_event.set()
+        # Let the voice thread leave the listening loops
+        self._listen_cancel.set()
+        self._wake_event.set()
         self.reminder_scheduler.stop_reminder_polling()
         if self._voice_thread is not threading.current_thread():
             self._voice_thread.join(timeout=2)
@@ -123,19 +126,64 @@ class Assistant:
     def play_film(self):
         self.interactive_media.play_film()
 
-    # Get and announce the latest news
     def read_news(self):
         self.interactive_media.read_news()
 
-    # Get the weather for the specified city
     def get_city_weather(self):
         self.interactive_media.get_city_weather()
 
-    # Process the user's command
+    # Commands from the HUD or chat pause the voice listening
     def process_command(self, query):
-        return self.command_processor.process_command(query, self)
+        if threading.current_thread() is self._voice_thread:
+            with self._mic_lock:
+                return self.command_processor.process_command(query, self)
 
-    # Run the assistant's main loop
+        with self._counter_lock:
+            self._external_commands += 1
+            self._wake_event.set()
+        try:
+            with self._mic_lock:
+                return self.command_processor.process_command(query, self)
+        finally:
+            with self._counter_lock:
+                self._external_commands -= 1
+                if not self._external_commands and self._listen_request is None:
+                    self._wake_event.clear()
+
+    # Returns at once, so the interface does not freeze while listening
+    def request_listen(self, on_result):
+        self.cancel_listen()
+        self._listen_cancel = threading.Event()
+        self._listen_request = (self._listen_cancel, on_result)
+        self._wake_event.set()
+
+    def cancel_listen(self):
+        self._listen_cancel.set()
+
+    def _handle_listen_request(self):
+        self._wake_event.clear()
+        request, self._listen_request = self._listen_request, None
+        if request is None:
+            return
+        cancel, on_result = request
+        if cancel.is_set():
+            return
+
+        text, error = None, None
+        try:
+            text = self.speech_recognizer.listen_once(cancel)
+        except Exception as e:
+            logger.exception("Manual listening error")
+            error = str(e)
+
+        if not cancel.is_set():
+            on_result(text, error)
+
+    def _wait_external_commands(self):
+        while self._external_commands and not self._stop_event.is_set():
+            self._stop_event.wait(0.1)
+
+    # One failed session must not leave the assistant deaf
     def main(self):
         while not self._stop_event.is_set():
             try:
@@ -145,15 +193,35 @@ class Assistant:
                 # Pause so a persistent error does not spin the loop
                 self._stop_event.wait(1)
 
-    # Run one voice session
+    # After the name, commands are accepted without it until the user goes silent
     def _run_session(self):
-        self.speech_recognizer.listen_for_activation(
-            self.settings_manager.activation_words,
-            lambda: self.tts.speak("Слушаю")
-        )
+        self._wait_external_commands()
+        with self._mic_lock:
+            activated = self.speech_recognizer.listen_for_activation(
+                self.settings_manager.activation_words,
+                lambda: self.tts.speak("Слушаю"),
+                interrupt_event=self._wake_event
+            )
+        if not activated:
+            with self._mic_lock:
+                self._handle_listen_request()
+            return
+
         last_active_time = time.time()
         while not self._stop_event.is_set() and time.time() - last_active_time < self.session_timeout:
-            query = self.speech_recognizer.listen_command()
+            self._wait_external_commands()
+            if self._wake_event.is_set():
+                with self._mic_lock:
+                    self._handle_listen_request()
+                last_active_time = time.time()
+                continue
+            if self.speech_recognizer.is_muted:
+                self._stop_event.wait(0.1)
+                continue
+
+            # The wake event lets a click interrupt without waiting for the timeout
+            with self._mic_lock:
+                query = self.speech_recognizer.listen_once(self._wake_event, timeout=5)
             if query and not self._stop_event.is_set():
                 self.process_command(query)
                 last_active_time = time.time()
