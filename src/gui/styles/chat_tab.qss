@@ -13,4 +13,3 @@ QFrame#botBubble { background: @BUBBLE_BOT; border-radius: 20px; }
 QLabel#userText { color: @BUBBLE_USER_TEXT; font-size: 14px; }
 QLabel#botText { font-size: 14px; }
 QLabel#author { color: @MUTED; font-size: 11px; }
-QLabel#greeting { font-size: 30px; font-weight: bold; }
