@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src.gui.hud.animations import Avatar, HudAnimator
+from src.gui.hud.animations import HudAnimator
+from src.gui.hud.ball import Ball
 from src.gui.tabs.chat.assistant_worker import AssistantWorker
 
 
@@ -77,7 +78,7 @@ class Reader(QDialog):
 
 
 class Hud(QWidget):
-    AVATAR_BIG, AVATAR_SMALL = 228, 150
+    BALL_BIG, BALL_SMALL = 228, 150
 
     _posted = Signal(object)
 
@@ -130,7 +131,7 @@ class Hud(QWidget):
         self.full_answer = ""
 
         self.corner_buttons = []
-        self.avatar = Avatar(PERSONAS[0][1])
+        self.ball = Ball(PERSONAS[0][1])
         self.pill = make_card("pill")
         self.dot = QLabel("●")
         self.level = QLabel()
@@ -174,7 +175,7 @@ class Hud(QWidget):
 
         self.create_corners(root)
         root.addStretch(1)
-        self.create_avatar(root)
+        self.create_ball(root)
         self.create_status(root)
         self.create_middle(root)
         root.addStretch(1)
@@ -209,11 +210,11 @@ class Hud(QWidget):
 
         root.addLayout(row)
 
-    def create_avatar(self, root):
-        self.avatar.setFixedSize(self.AVATAR_BIG, self.AVATAR_BIG)
-        self.avatar.clicked.connect(self.avatar_clicked)
+    def create_ball(self, root):
+        self.ball.setFixedSize(self.BALL_BIG, self.BALL_BIG)
+        self.ball.clicked.connect(self.ball_clicked)
         root.addWidget(
-            self.avatar,
+            self.ball,
             alignment=Qt.AlignmentFlag.AlignHCenter,
         )
 
@@ -347,9 +348,9 @@ class Hud(QWidget):
         if not live:
             set_property(self.dot, "on", False)
 
-        self.avatar.set_mood(state)
+        self.ball.set_mood(state)
 
-    def avatar_clicked(self):
+    def ball_clicked(self):
         if self.mood == "idle" and not self.muted:
             self.cancel_request()
 
@@ -430,7 +431,7 @@ class Hud(QWidget):
 
     def set_persona(self, persona):
         self.persona = persona
-        self.avatar.set_persona_color(persona[1])
+        self.ball.set_persona_color(persona[1])
         self.set_state(self.mood)
 
     def toggle_team(self):
@@ -579,9 +580,9 @@ class Hud(QWidget):
         self.ask.setVisible(self.ask_open)
 
         busy = self.cap_visible or self.ask_open
-        size = self.AVATAR_SMALL if busy else self.AVATAR_BIG
+        size = self.BALL_SMALL if busy else self.BALL_BIG
 
-        self.avatar.setFixedSize(size, size)
+        self.ball.setFixedSize(size, size)
 
     # Do not hide while the user is reading
     def open_reader(self):

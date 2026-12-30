@@ -107,6 +107,7 @@ Voice_Assistant/
 │   │   │
 │   │   ├── hud/                # HUD ассистента
 │   │   │   ├── __init__.py
+│   │   │   ├── ball.py
 │   │   │   ├── hud_window.py
 │   │   │   └── animations.py
 │   │   │
@@ -134,7 +135,6 @@ Voice_Assistant/
 │   │   │   └── chat/                     # Чат
 │   │   │       ├── __init__.py
 │   │   │       ├── chat_tab.py           # Главный компонент вкладки чата
-│   │   │       ├── welcome_screen.py     # Экран приветствия
 │   │   │       ├── chat_screen.py        # Отображение переписки
 │   │   │       ├── input_bar.py          # Панель ввода и отправки сообщений
 │   │   │       └── assistant_worker.py   # Фоновая работа с ассистентом
