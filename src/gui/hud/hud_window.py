@@ -18,20 +18,22 @@ from src.gui.hud.animations import Avatar, HudAnimator
 from src.gui.tabs.chat.assistant_worker import AssistantWorker
 
 
-# Name, role and the theme color of the face
 PERSONAS = [
-    ("Астра", "исследователь", "ACCENT_VIVID"),
+    ("исследователь", "ACCENT_VIVID"),
 ]
 
 
+# Callbacks do not need the click flag
 def make_button(text, callback=None, name=None):
     button = QPushButton(text)
     button.setCursor(Qt.CursorShape.PointingHandCursor)
+
     if name:
         button.setObjectName(name)
+
     if callback:
-        # The "checked" flag of the signal is not passed on
         button.clicked.connect(lambda _=False: callback())
+
     return button
 
 
@@ -41,16 +43,16 @@ def make_card(name):
     return card
 
 
-# Qt applies property selectors only after the style is polished again
+# Qt does not refresh styles by itself
 def set_property(widget, name, value):
     if widget.property(name) == value:
         return
+
     widget.setProperty(name, value)
     widget.style().unpolish(widget)
     widget.style().polish(widget)
 
 
-# The HUD is small, so long texts are cut there
 def shorten(text, limit):
     return text if len(text) <= limit else text[:limit].rstrip() + "…"
 
@@ -62,6 +64,7 @@ class Reader(QDialog):
         self.resize(420, 330)
 
         layout = QVBoxLayout(self)
+
         title = QLabel("Ответ целиком")
         title.setObjectName("readerTitle")
         layout.addWidget(title)
@@ -76,16 +79,19 @@ class Reader(QDialog):
 class Hud(QWidget):
     AVATAR_BIG, AVATAR_SMALL = 228, 150
 
-    # Other threads must not touch widgets, so they send callbacks here
     _posted = Signal(object)
 
     def __init__(self, on_open_chat, on_quit, assistant):
         super().__init__()
+
         self._on_open_chat = on_open_chat
         self._on_quit = on_quit
         self.assistant = assistant
 
-        self._posted.connect(self._run, Qt.ConnectionType.QueuedConnection)
+        self._posted.connect(
+            self._run,
+            Qt.ConnectionType.QueuedConnection,
+        )
 
         self._request_lock = threading.Lock()
         self._request_id = 0
@@ -97,6 +103,9 @@ class Hud(QWidget):
         )
 
         assistant.tts.listener = self._on_tts
+        assistant.name_listener = lambda: self._posted.emit(
+            self.refresh_name
+        )
 
         self.setObjectName("hud")
         self.setWindowTitle("Voice Assistant")
@@ -120,9 +129,8 @@ class Hud(QWidget):
         self.full_question = ""
         self.full_answer = ""
 
-        # Created here, so all attributes are visible in one place
         self.corner_buttons = []
-        self.avatar = Avatar(PERSONAS[0][2])
+        self.avatar = Avatar(PERSONAS[0][1])
         self.pill = make_card("pill")
         self.dot = QLabel("●")
         self.level = QLabel()
@@ -142,8 +150,6 @@ class Hud(QWidget):
         self.bar_buttons = []
 
         self.create_widgets()
-
-        # Created after the widgets, because it animates them
         self.animator = HudAnimator(self, set_property)
 
         self.hover_timer = QTimer(self)
@@ -177,19 +183,27 @@ class Hud(QWidget):
 
     def create_corners(self, root):
         row = QHBoxLayout()
+
         left = (("🐞", None), ("⟳", None), ("💡", None))
-        right = (("🗒", None), ("☕", None), ("—", self.to_tray), ("✕", self._on_quit))
+        right = (
+            ("🗒", None),
+            ("☕", None),
+            ("—", self.to_tray),
+            ("✕", self._on_quit),
+        )
 
         for group in (left, right):
             for symbol, callback in group:
                 button = make_button(symbol, callback, "corner")
-                # A hidden button keeps its place, so nothing jumps on hover
+
                 policy = button.sizePolicy()
                 policy.setRetainSizeWhenHidden(True)
                 button.setSizePolicy(policy)
                 button.hide()
+
                 row.addWidget(button)
                 self.corner_buttons.append(button)
+
             if group is left:
                 row.addStretch()
 
@@ -198,7 +212,10 @@ class Hud(QWidget):
     def create_avatar(self, root):
         self.avatar.setFixedSize(self.AVATAR_BIG, self.AVATAR_BIG)
         self.avatar.clicked.connect(self.avatar_clicked)
-        root.addWidget(self.avatar, alignment=Qt.AlignmentFlag.AlignHCenter)
+        root.addWidget(
+            self.avatar,
+            alignment=Qt.AlignmentFlag.AlignHCenter,
+        )
 
     def create_status(self, root):
         layout = QHBoxLayout(self.pill)
@@ -211,7 +228,11 @@ class Hud(QWidget):
 
         for widget in (self.dot, self.level, self.say, self.stop_btn):
             layout.addWidget(widget)
-        root.addWidget(self.pill, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        root.addWidget(
+            self.pill,
+            alignment=Qt.AlignmentFlag.AlignHCenter,
+        )
 
     def create_middle(self, root):
         middle = QWidget()
@@ -221,30 +242,41 @@ class Hud(QWidget):
 
         cap_layout = QVBoxLayout(self.cap)
         cap_layout.setContentsMargins(13, 9, 13, 7)
+
         self.you.setWordWrap(True)
         self.you.setObjectName("question")
         self.bot.setWordWrap(True)
         self.bot.setObjectName("answer")
+
         more = make_button("Открыть целиком ›", self.open_reader, "more")
+
         cap_layout.addWidget(self.you)
         cap_layout.addWidget(self.bot)
-        cap_layout.addWidget(more, alignment=Qt.AlignmentFlag.AlignRight)
+        cap_layout.addWidget(
+            more,
+            alignment=Qt.AlignmentFlag.AlignRight,
+        )
         layout.addWidget(self.cap)
 
         ask_layout = QVBoxLayout(self.ask)
         ask_layout.setContentsMargins(9, 7, 9, 5)
+
         self.entry.setPlaceholderText("Спросите что-нибудь…")
         self.entry.setObjectName("hudEntry")
         self.entry.returnPressed.connect(self.send)
         self.entry.textChanged.connect(self.ask_changed)
+
         ask_layout.addWidget(self.entry)
 
         row = QHBoxLayout()
         row.addWidget(make_button("📎"))
+
         hint = QLabel("Enter — отправить")
         hint.setObjectName("hint")
+
         row.addWidget(hint, 1)
         row.addWidget(self.send_btn)
+
         ask_layout.addLayout(row)
         layout.addWidget(self.ask)
 
@@ -269,47 +301,70 @@ class Hud(QWidget):
             b_notes,
             b_chat,
         ]
+
         for button in self.bar_buttons:
             layout.addWidget(button)
-        root.addWidget(bar, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        root.addWidget(
+            bar,
+            alignment=Qt.AlignmentFlag.AlignHCenter,
+        )
 
     def create_team_menu(self):
+        self.team_menu.clear()
+        name = self.assistant.settings_manager.assistant_name
+
         for persona in PERSONAS:
-            action = self.team_menu.addAction(f"☺  {persona[0]}      {persona[1]}")
-            action.triggered.connect(lambda _=False, p=persona: self.set_persona(p))
+            action = self.team_menu.addAction(
+                f"☺  {name}      {persona[0]}"
+            )
+            action.triggered.connect(
+                lambda _=False, p=persona: self.set_persona(p)
+            )
+
+    def refresh_name(self):
+        self.create_team_menu()
+        self.set_state(self.mood)
 
     def set_state(self, state):
         self.mood = state
         live = state != "idle"
+
         labels = {
-            "idle": self.persona[0],
+            "idle": self.assistant.settings_manager.assistant_name,
             "listening": "Слушаю…",
             "thinking": "Думаю…",
             "speaking": "Говорю…",
         }
+
         self.say.setText(labels[state])
         set_property(self.say, "live", live)
         set_property(self.pill, "live", live)
+
         self.level.setVisible(state == "listening")
         self.stop_btn.setVisible(state in ("thinking", "speaking"))
+
         if not live:
             set_property(self.dot, "on", False)
+
         self.avatar.set_mood(state)
 
-    # The click itself is the call, so the activation word is not needed
     def avatar_clicked(self):
         if self.mood == "idle" and not self.muted:
             self.cancel_request()
+
             with self._request_lock:
                 request_id = self._request_id
+
             self.hide_cap()
             self.set_state("listening")
-            # The result arrives in the voice thread, so it is posted to the UI
+
             self.assistant.request_listen(
                 lambda text, error: self._posted.emit(
                     lambda: self.on_heard(request_id, text, error)
                 )
             )
+
         elif self.mood == "listening":
             self.cancel_request()
             self.set_state("idle")
@@ -326,7 +381,8 @@ class Hud(QWidget):
         self.set_state("idle")
         self.show_cap("—")
         self.show_answer(
-            f"Ошибка микрофона: {error}" if error else "Не расслышал, повторите."
+            f"Ошибка микрофона: {error}"
+            if error else "Не расслышал, повторите."
         )
         self.start_cap_timer()
 
@@ -335,7 +391,7 @@ class Hud(QWidget):
         self.set_state("idle")
         self.hide_cap()
 
-    # The request itself cannot be interrupted, so its reply is ignored
+    # Old results must not show up
     def cancel_request(self):
         self.assistant.cancel_listen()
 
@@ -353,6 +409,7 @@ class Hud(QWidget):
         self.muted = not self.muted
         self.assistant.speech_recognizer.set_muted(self.muted)
         self.refresh_toolbar()
+
         if self.muted and self.mood == "listening":
             self.cancel_request()
             self.set_state("idle")
@@ -360,28 +417,32 @@ class Hud(QWidget):
     def toggle_voice(self):
         self.voice_on = not self.voice_on
         self.assistant.tts.enabled = self.voice_on
+
         if not self.voice_on:
             self.assistant.tts.stop()
+
         self.b_voice.setText("🔊" if self.voice_on else "🔇")
         self.refresh_toolbar()
 
-    # Switched off buttons stay red
     def refresh_toolbar(self):
         set_property(self.b_mic, "off", self.muted)
         set_property(self.b_voice, "off", not self.voice_on)
 
     def set_persona(self, persona):
         self.persona = persona
-        self.avatar.set_persona_color(persona[2])
+        self.avatar.set_persona_color(persona[1])
         self.set_state(self.mood)
 
     def toggle_team(self):
         height = self.team_menu.sizeHint().height()
-        self.team_menu.exec(self.b_team.mapToGlobal(QPoint(0, -height)))
+        self.team_menu.exec(
+            self.b_team.mapToGlobal(QPoint(0, -height))
+        )
 
     def toggle_ask(self):
         self.ask_open = not self.ask_open
         self.update_layout()
+
         if self.ask_open:
             self.entry.setFocus()
 
@@ -391,11 +452,11 @@ class Hud(QWidget):
 
     def send(self):
         question = self.entry.text().strip()
+
         if question:
             self.entry.clear()
             self.submit(question)
 
-    # One path, so a spoken question behaves like a typed one
     def submit(self, question):
         self.cancel_request()
 
@@ -408,11 +469,17 @@ class Hud(QWidget):
 
         self.worker.submit(
             (request_id, question),
-            on_result=lambda response: self.on_reply(request_id, response),
-            on_error=lambda error: self.on_reply(request_id, f"Ошибка: {error}"),
+            on_result=lambda response: self.on_reply(
+                request_id,
+                response,
+            ),
+            on_error=lambda error: self.on_reply(
+                request_id,
+                f"Ошибка: {error}",
+            ),
         )
 
-    # The thread is remembered, so a cancelled request can be muted
+    # Late workers must stay silent
     def _process(self, request):
         request_id, question = request
         thread_id = threading.get_ident()
@@ -421,7 +488,6 @@ class Hud(QWidget):
             self._threads[thread_id] = request_id
             is_stale = request_id != self._request_id
 
-        # "Stop" may be pressed before the thread has started
         if is_stale:
             self.assistant.tts.mute_thread(thread_id)
 
@@ -433,7 +499,7 @@ class Hud(QWidget):
 
             self.assistant.tts.unmute_thread(thread_id)
 
-    # Voice commands also speak, but they must not change the HUD
+    # Other speech must not change the HUD
     def _on_tts(self, speaking, text):
         with self._request_lock:
             request_id = self._threads.get(threading.get_ident())
@@ -444,6 +510,7 @@ class Hud(QWidget):
             )
 
     @Slot(object)
+    # Widgets are safe only in the UI thread
     def _run(self, callback):
         callback()
 
@@ -456,8 +523,10 @@ class Hud(QWidget):
 
         if speaking:
             self.show_answer(text)
+
         self.set_state("speaking" if speaking else "thinking")
 
+    # Keep the real answer on screen
     def on_reply(self, request_id, response):
         with self._request_lock:
             is_current = request_id == self._request_id
@@ -465,15 +534,17 @@ class Hud(QWidget):
         if not is_current:
             return
 
-        # Keep the phrase a command has already spoken
         spoken_results = (
             None,
             "Команда выполнена",
             "Напоминание обработано",
             "Напоминание отменено",
         )
+
         if not (response in spoken_results and self.full_answer):
-            self.show_answer(response or "Не удалось выполнить команду.")
+            self.show_answer(
+                response or "Не удалось выполнить команду."
+            )
 
         self.set_state("idle")
         self.start_cap_timer()
@@ -482,8 +553,10 @@ class Hud(QWidget):
         self.cap_timer.stop()
         self.full_question = f"Вы: {question}"
         self.full_answer = ""
+
         self.you.setText(shorten(self.full_question, 60))
         self.bot.clear()
+
         self.cap_waiting = True
         self.cap_visible = True
         self.update_layout()
@@ -493,7 +566,7 @@ class Hud(QWidget):
         self.full_answer = text
         self.bot.setText(shorten(text, 140))
 
-    # Longer answers stay on the screen longer
+    # Long answers need more reading time
     def start_cap_timer(self):
         self.cap_timer.start(max(6000, len(self.full_answer) * 60))
 
@@ -504,14 +577,17 @@ class Hud(QWidget):
     def update_layout(self):
         self.cap.setVisible(self.cap_visible)
         self.ask.setVisible(self.ask_open)
+
         busy = self.cap_visible or self.ask_open
         size = self.AVATAR_SMALL if busy else self.AVATAR_BIG
+
         self.avatar.setFixedSize(size, size)
 
+    # Do not hide while the user is reading
     def open_reader(self):
-        # The card must not disappear while the reader is open
         self.cap_timer.stop()
         Reader(self, self.full_question, self.full_answer).exec()
+
         if self.mood == "idle" and self.cap_visible:
             self.start_cap_timer()
 
@@ -520,26 +596,38 @@ class Hud(QWidget):
         QTimer.singleShot(2500, self.show)
 
     def hover_poll(self):
-        inside = self.rect().contains(self.mapFromGlobal(self.cursor().pos()))
+        inside = self.rect().contains(
+            self.mapFromGlobal(self.cursor().pos())
+        )
+
         if inside == self.corners_shown:
             return
+
         self.corners_shown = inside
+
         for button in self.corner_buttons:
             button.setVisible(inside)
 
-    # The assistant has to shut down first, so the window does not close by itself
+    # Closing must shut down the whole app
     def closeEvent(self, event):
         event.ignore()
         self._on_quit()
 
-    # The window has no frame, so it is dragged with the mouse
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
-            self.drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self.drag_pos = (
+                event.globalPosition().toPoint()
+                - self.frameGeometry().topLeft()
+            )
 
     def mouseMoveEvent(self, event):
-        if self.drag_pos is not None and event.buttons() & Qt.MouseButton.LeftButton:
-            self.move(event.globalPosition().toPoint() - self.drag_pos)
+        if (
+            self.drag_pos is not None
+            and event.buttons() & Qt.MouseButton.LeftButton
+        ):
+            self.move(
+                event.globalPosition().toPoint() - self.drag_pos
+            )
 
     def mouseReleaseEvent(self, event):
         self.drag_pos = None
