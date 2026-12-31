@@ -107,6 +107,7 @@ class Hud(QWidget):
         assistant.name_listener = lambda: self._posted.emit(
             self.refresh_name
         )
+        assistant.voice_listener = self._on_voice
 
         self.setObjectName("hud")
         self.setWindowTitle("Voice Assistant")
@@ -134,7 +135,6 @@ class Hud(QWidget):
         self.ball = Ball(PERSONAS[0][1])
         self.pill = make_card("pill")
         self.dot = QLabel("●")
-        self.level = QLabel()
         self.say = QLabel()
         self.stop_btn = make_button("■  Стоп", self.stop, "stop")
         self.cap = make_card("hudBubble")
@@ -212,7 +212,9 @@ class Hud(QWidget):
 
     def create_ball(self, root):
         self.ball.setFixedSize(self.BALL_BIG, self.BALL_BIG)
-        self.ball.clicked.connect(self.ball_clicked)
+        self.ball.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents
+        )
         root.addWidget(
             self.ball,
             alignment=Qt.AlignmentFlag.AlignHCenter,
@@ -224,10 +226,9 @@ class Hud(QWidget):
         layout.setSpacing(6)
 
         self.dot.setObjectName("dot")
-        self.level.setFixedWidth(24)
         self.say.setObjectName("status")
 
-        for widget in (self.dot, self.level, self.say, self.stop_btn):
+        for widget in (self.dot, self.say, self.stop_btn):
             layout.addWidget(widget)
 
         root.addWidget(
@@ -342,7 +343,6 @@ class Hud(QWidget):
         set_property(self.say, "live", live)
         set_property(self.pill, "live", live)
 
-        self.level.setVisible(state == "listening")
         self.stop_btn.setVisible(state in ("thinking", "speaking"))
 
         if not live:
@@ -350,42 +350,50 @@ class Hud(QWidget):
 
         self.ball.set_mood(state)
 
-    def ball_clicked(self):
-        if self.mood == "idle" and not self.muted:
-            self.cancel_request()
+    # Runs in the voice thread: no widgets here
+    def _on_voice(self, event, data):
+        thread_id = threading.get_ident()
 
+        if event == "question":
             with self._request_lock:
+                self._request_id += 1
                 request_id = self._request_id
+                self._threads[thread_id] = request_id
 
-            self.hide_cap()
-            self.set_state("listening")
-
-            self.assistant.request_listen(
-                lambda text, error: self._posted.emit(
-                    lambda: self.on_heard(request_id, text, error)
-                )
+            self._posted.emit(
+                lambda: self.on_voice_question(request_id, data)
             )
 
-        elif self.mood == "listening":
-            self.cancel_request()
-            self.set_state("idle")
+        elif event == "answer":
+            with self._request_lock:
+                request_id = self._threads.pop(thread_id, None)
 
-    def on_heard(self, request_id, text, error):
+            self.assistant.tts.unmute_thread(thread_id)
+            self._posted.emit(lambda: self.on_reply(request_id, data))
+
+        else:
+            self._posted.emit(lambda: self.on_voice_state(event))
+
+    def on_voice_question(self, request_id, question):
         with self._request_lock:
             if request_id != self._request_id:
                 return
 
-        if text:
-            self.submit(text)
-            return
+        self.show_cap(question)
+        self.set_state("thinking")
 
-        self.set_state("idle")
-        self.show_cap("—")
-        self.show_answer(
-            f"Ошибка микрофона: {error}"
-            if error else "Не расслышал, повторите."
-        )
-        self.start_cap_timer()
+    def on_voice_state(self, event):
+        if event == "activated":
+            self.hide_cap()
+            self.set_state("listening")
+
+        elif event == "idle":
+            if self.mood == "listening":
+                self.set_state("idle")
+
+        else:
+            if self.mood != "listening":
+                self.set_state("listening")
 
     def stop(self):
         self.cancel_request()

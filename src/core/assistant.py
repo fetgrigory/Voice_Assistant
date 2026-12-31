@@ -83,6 +83,7 @@ class Assistant:
         self.sound_player.play_sound("start")
         self.session_timeout = 15
         self.name_listener = None
+        self.voice_listener = None
 
         self.interface_manager = VoiceAssistantApp(self)
         self._voice_thread = threading.Thread(
@@ -226,6 +227,23 @@ class Assistant:
                 logger.exception("Voice loop error")
                 self._stop_event.wait(1)
 
+    def _notify_voice(self, event, data=None):
+        if self.voice_listener and not self._stop_event.is_set():
+            self.voice_listener(event, data)
+
+    def _on_activation(self):
+        self._notify_voice("activated")
+        self.tts.speak("Слушаю")
+
+    def _process_voice(self, query):
+        self._notify_voice("question", query)
+        response = None
+
+        try:
+            response = self.process_command(query)
+        finally:
+            self._notify_voice("answer", response)
+
     # Silence ends the session to avoid false commands
     def _run_session(self):
         self._wait_external_commands()
@@ -233,7 +251,7 @@ class Assistant:
         with self._mic_lock:
             activated = self.speech_recognizer.listen_for_activation(
                 self.settings_manager.activation_words,
-                lambda: self.tts.speak("Слушаю"),
+                self._on_activation,
                 interrupt_event=self._wake_event,
             )
 
@@ -244,32 +262,37 @@ class Assistant:
 
         last_active_time = time.time()
 
-        while (
-            not self._stop_event.is_set()
-            and time.time() - last_active_time < self.session_timeout
-        ):
-            self._wait_external_commands()
+        try:
+            while (
+                not self._stop_event.is_set()
+                and time.time() - last_active_time < self.session_timeout
+            ):
+                self._wait_external_commands()
 
-            if self._wake_event.is_set():
+                if self._wake_event.is_set():
+                    with self._mic_lock:
+                        self._handle_listen_request()
+
+                    last_active_time = time.time()
+                    continue
+
+                if self.speech_recognizer.is_muted:
+                    self._stop_event.wait(0.1)
+                    continue
+
+                self._notify_voice("listening")
+
                 with self._mic_lock:
-                    self._handle_listen_request()
+                    query = self.speech_recognizer.listen_once(
+                        self._wake_event,
+                        timeout=5,
+                    )
 
-                last_active_time = time.time()
-                continue
-
-            if self.speech_recognizer.is_muted:
-                self._stop_event.wait(0.1)
-                continue
-
-            with self._mic_lock:
-                query = self.speech_recognizer.listen_once(
-                    self._wake_event,
-                    timeout=5,
-                )
-
-            if query and not self._stop_event.is_set():
-                self.process_command(query)
-                last_active_time = time.time()
+                if query and not self._stop_event.is_set():
+                    self._process_voice(query)
+                    last_active_time = time.time()
+        finally:
+            self._notify_voice("idle")
 
         if not self._stop_event.is_set():
             self.sound_player.play_sound("shutdown")

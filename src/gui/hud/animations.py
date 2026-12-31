@@ -1,5 +1,4 @@
 import math
-import random
 
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QColor
@@ -18,11 +17,6 @@ def mix(a, b, k):
 # The status dot is on for most of every blink period
 def is_dot_on(phase):
     return math.sin(phase * 3.5) > -.3
-
-
-# A random frame of the microphone level
-def level_bars():
-    return random.choice(("▂▅▇▅▂", "▃▆▅▆▃"))
 
 
 # Three dots, the filled one runs while the answer is not ready
@@ -49,7 +43,5 @@ class HudAnimator(QObject):
         hud.ball.advance()
         if hud.mood != "idle":
             self.set_property(hud.dot, "on", is_dot_on(self.phase))
-        if hud.mood == "listening":
-            hud.level.setText(level_bars())
         if hud.cap_waiting and hud.mood == "thinking":
             hud.bot.setText(loading_dots(self.phase))
